@@ -1,0 +1,442 @@
+SUBROUTINE iterative_interp(icol)
+! fait interpol iterative
+!computes refl pattern in refl coord system on its fine grid
+
+USE config_obs
+!use device_alloc_mem
+
+IMPLICIT NONE
+integer, intent(out) :: icol
+integer :: ip,icolt,io,ioo,ii,i,L
+integer ::i2,i1,mP 
+type(vect3),dimension(2,PLp(0),PLt(0)) :: I_grid_rhat
+complex(wp) :: Expjk
+real(wp) :: scalC,scalF
+complex(wp), dimension(3,PLp(0),PLt(0)) :: E_C   !E field vector values on coarse grids at successive levels
+real(wp), dimension(:,:), allocatable  :: e_f_1r
+real(wp), dimension(:,:), allocatable  :: e_f_1i
+real(wp),  dimension(:,:), allocatable  :: tempr,tempi
+real(wp),  dimension(:,:), allocatable  :: hosttempr,hosttempi
+
+
+integer isize
+
+real(wp) :: dth,th,dph,ph
+REAL(wp),DIMENSION(:,:,:,:), allocatable  :: I_grid_rhat1
+REAL(wp),DIMENSION(:,:), allocatable  :: cen_pat_ccar_ip1
+real(WP) :: T0,T1,T2,T3,t4,t5,t6,t7
+real(WP) :: dt10,dt21,dt32,dt43,dt54,dt65,dt76
+real(WP) :: ddt,ddt10
+real(WP) :: dtl(5,20)
+
+     ALLOCATE(cen_pat_ccar_ip1(3,1:(4**(NL+1)-1)/3))
+     ALLOCATE(I_grid_rhat1(3,2,PLp(0),PLt(0)))
+
+      icol=1 
+      I_grid_rhat=vect3(0._wp,0._wp,0._wp)
+      I_grid_rhat1=0._wp
+      do ii=1,PLp(NL)
+       do i=1,PLt(NL)
+        I_grid_rhat1(1,icol,ii,i)=C_grid_rhat(ii,i)%xx
+        I_grid_rhat1(2,icol,ii,i)=C_grid_rhat(ii,i)%yy
+        I_grid_rhat1(3,icol,ii,i)=C_grid_rhat(ii,i)%zz
+       end do
+      end do
+
+
+! allocating maximal size for temp array
+
+	  isize=30000000/2
+CALL CPU_TIME(T0)
+          ALLOCATE(tempr(3,isize))
+          ALLOCATE(tempi(3,isize))
+          ALLOCATE(hosttempr(3,isize))
+          ALLOCATE(hosttempi(3,isize))
+          ALLOCATE(e_f_1r(3,isize))
+          ALLOCATE(e_f_1i(3,isize))
+CALL CPU_TIME(T1)
+	print*,' time for allocation:',t1-t0
+	call iterative_0_phase(nl,icol,tempr,tempi)
+
+      do 20 L=NL,1,(-1)                        ! for all Levels
+       PRINT *,'L=',L
+       icolt=3-icol 
+
+       do i=1,(PL(L-1)*(ipe(L-1)-ipb(L-1)+1))  ! Initialize patterns for level L-1
+         Ucar(:,icolt,i)=0      
+       end do
+
+       !grid of directions at level (L-1)
+       dth=Ang/(PLt(L-1)-1-2*NP)              ! theta increment at level L-1
+       dph=Ang_phi/(PLp(L-1)-1-2*NP)              ! phi increment at level L-1
+       do 7 ii=1,PLp(L-1)
+        ph=(ii-1-NP)*dph+Phi_offset
+       do 8 i=1,PLt(L-1)
+        th=(i-1-NP)*dth                 ! Observation angle
+        I_grid_rhat(icolt,ii,i)=coor_car_de(coord_spher(1._wp,th,ph))
+        I_grid_rhat1(1,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%xx
+        I_grid_rhat1(2,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%yy
+        I_grid_rhat1(3,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%zz
+    8  continue              
+    7  continue
+          do ip=ipb(L),ipe(L)
+          cen_pat_ccar_ip1(1,ip)=cen_pat_ccar_ip(ip)%xx
+          cen_pat_ccar_ip1(2,ip)=cen_pat_ccar_ip(ip)%yy
+          cen_pat_ccar_ip1(3,ip)=cen_pat_ccar_ip(ip)%zz
+	  enddo
+
+CALL CPU_TIME(T1)
+	!call iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi)
+	call iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,tempr,tempi)
+!!$acc end data region
+CALL CPU_TIME(T2)
+!!-----------------------------------------------------------------------------------------------------
+!!!! Matan here is the call for the problematic subroutine 
+	call iterative_4_phase(l,e_f_1r,e_f_1i,tempr,tempi)
+!!-----------------------------------------------------------------------------------------------------
+	!print*,' after phase 4'
+CALL CPU_TIME(T5)
+	call iterative_5_phase(l,icolt,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi,ddt)
+	!print*,' after phase 5'
+CALL CPU_TIME(T6)
+
+	e_f_1r=0
+	e_f_1i=0
+
+        icol=icolt 
+	dt21=dt21+t2-t1
+	dt54=dt54+t5-t2
+	dt65=dt65+t6-t5
+	dtl(1,l)=t2-t1
+	dtl(2,l)=t5-t2
+	dtl(3,l)=t6-t5
+
+   20 continue          !levels
+	l=1
+	call iterative_6_phase(l,icolt,tempr,tempi,hosttempr,hosttempi)
+print*,' in subroutine phase1 =',dt21
+print*,' in subroutine phase4 =',dt54
+print*,' in subroutine phase5 =',dt65
+print*,'       phases  phase1  phase2   phase3'
+print*,'  L     '
+	do l=nl,1,-1
+print 111,l,(dtl(ii,l),ii=1,3)      
+111	format(' ',i3,4x,5(f5.2,3x))
+	enddo
+   
+END SUBROUTINE iterative_interp
+
+
+	subroutine iterative_0_phase(l,icol,tempr,tempi)
+
+USE config_obs
+!use device_alloc_mem
+
+IMPLICIT NONE
+integer icol
+integer i1
+integer :: ip,icolt,io,ioo,ii,i,L
+real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
+real(wp) ::  tempi(3,ipb(l):ipe(L),plp(l),plt(l))
+
+!!$acc declare present(tempr,tempi)
+!$acc region
+	tempr=0
+	tempi=0
+          do ip=ipb(l),ipe(l)          
+	    io=(ip-ipb(L))*PL(L)                   ! offset index for L level patch (small patch)
+	  do ii=1,PLp(L)               
+	  do i=1,PLt(l)             
+          tempr(:,ip,ii,i)=real(ucar(:,icol,io+(ii-1)*PLt(L)+i))
+          tempi(:,ip,ii,i)=dimag(ucar(:,icol,io+(ii-1)*PLt(L)+i))
+	  enddo
+	  enddo
+	  enddo
+!$acc end region
+
+	return
+	end
+
+	subroutine iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,tempr,tempi)
+
+USE config_obs
+
+IMPLICIT NONE
+integer icol
+integer i1,i2
+integer :: ip,io,ioo,ii,i,L
+complex(wp) :: Expjk
+real(wp) :: Expjk_r,Expjk_i
+real(wp) :: scalC
+real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
+real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
+REAL(wp),DIMENSION(3,2,plp(0),plt(0))  :: I_grid_rhat1
+REAL(wp) cen_pat_ccar_ip1(3,1:(4**(NL+1)-1)/3)
+real*8 tempr1,tempr2,tempr3
+real*8 tempi1,tempi2,tempi3
+real*8 tempexp_r1,tempexp_i1
+real*8 tempexp_r2,tempexp_i2
+real*8 tempexp_r3,tempexp_i3
+
+integer :: mP
+
+!$acc kernels loop collapse(3) 
+       do 21 ip=ipb(l),ipe(l)                 ! for all L level patches (small patches)
+	  do 22 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
+	     do 26 i=1,PLt(L)                    ! pattern length theta, coarse (L level)
+                  scalC=      I_grid_rhat1(1,icol,ii,i)*cen_pat_ccar_ip1(1,ip)
+                  scalC=scalC+I_grid_rhat1(2,icol,ii,i)*cen_pat_ccar_ip1(2,ip)
+                  scalC=scalC+I_grid_rhat1(3,icol,ii,i)*cen_pat_ccar_ip1(3,ip)
+                  scalC=k0*scalC
+
+              Expjk_r=COS(scalC)
+              Expjk_i=-SIN(scalC)
+	      tempr1=tempr(1,ip,ii,i)
+	      tempr2=tempr(2,ip,ii,i)
+	      tempr3=tempr(3,ip,ii,i)
+	      tempi1=tempi(1,ip,ii,i)
+	      tempi2=tempi(2,ip,ii,i)
+	      tempi3=tempi(3,ip,ii,i)
+	     tempexp_r1=tempr1*expjk_r-tempi1*expjk_i
+	     tempexp_r2=tempr2*expjk_r-tempi2*expjk_i
+	     tempexp_r3=tempr3*expjk_r-tempi3*expjk_i
+	     tempexp_i1=tempr1*expjk_i+tempi1*expjk_r
+	     tempexp_i2=tempr2*expjk_i+tempi2*expjk_r
+	     tempexp_i3=tempr3*expjk_i+tempi3*expjk_r
+             tempr(1,ip,ii,i)=tempexp_r1
+             tempr(2,ip,ii,i)=tempexp_r2
+             tempr(3,ip,ii,i)=tempexp_r3
+             tempi(1,ip,ii,i)=tempexp_i1
+             tempi(2,ip,ii,i)=tempexp_i2
+             tempi(3,ip,ii,i)=tempexp_i3
+       26   continue
+       22   continue
+
+       21   continue
+	return
+	end
+
+
+subroutine iterative_4_phase(l,e_f_1r,e_f_1i,tempr,tempi)
+		USE config_obs
+
+		IMPLICIT NONE
+		integer i1,i2
+		integer :: ip,io,ioo,ii,i,L
+		real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
+		real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
+
+		real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+		real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+		real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fr
+		real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fi
+		real*8 tempr1(3,20000,20000)
+		real*8 tempi1(3,20000,20000)
+		integer :: mP
+
+		e_f_1r=0
+		e_f_1i=0
+		do 2110 ip=ipb(L),ipe(L)                  ! for all L level patches (small patches)
+			do  ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
+				do  i=1,PLt(L)                      ! pattern length phi, coarse (L level)
+					tempr1(:,ii,i)=tempr(:,ip,ii,i)
+					tempi1(:,ii,i)=tempi(:,ip,ii,i)
+				enddo
+			enddo
+			
+																													! in transition from level L to L-1, the grid dimensions change as foolows:
+																													! PLp(L-1) = ((PLp(L) * 2) - 5)
+																													! can we depend on this?
+																												
+																													! indexing examples following for PLp = 1000 ,PLt = 1000:
+			do 221 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)							ii: 1, 2, 3, ... , 1000
+				i1=(ii-P1)*2-1                          ! Corresponding row, level L-1 (phi, fine)					i1: -1, 1, 3, ... , 1997 --- correct? according to this, it crosses the next level bounds (see above) 
+				do 27 i=(P1+1),(PLt(L)-P1)              ! along theta column, coarse								i : 2, 3, 4, ... , 999
+					i2=(i-P1)*2-1                          ! Corresponding column, level L-1 (theta, fine, odd)		i2: 1, 3, 5, ..., 1995
+					E_Fr(:,i1,i2)=tempr1(:,ii,i)! No Interpolation ODD points
+					E_Fi(:,i1,i2)=tempi1(:,ii,i)! No Interpolation ODD points
+		   27  	continue
+
+				do 28 i=(P1+1),(PLt(L)-P1-1)            ! along theta,coarse (L level)								i : 2, 3, 4, ... , 998
+					i2=(i-P1)*2                            ! along theta,fine, even columns							i2: 2, 4, 6, ... , 1994
+					E_Fr(:,i1,i2)=0                           ! Initialize
+					E_Fi(:,i1,i2)=0                           ! Initialize
+					do 29 mP=-P1,P
+						E_Fr(:,i1,i2)=E_Fr(:,i1,i2)+CC(mP)*tempr1(:,ii,i+mp)
+						E_Fi(:,i1,i2)=E_Fi(:,i1,i2)+CC(mP)*tempi1(:,ii,i+mp)
+	   29     		continue
+	   28    	continue
+
+	   221 	continue      ! Phi - Row loop
+
+			do 34 i=1,PLt(L-1)                        ! Theta - Column loop											i : 1, 2, 3, ... , 1995
+				do 35 ii=1,(PLp(L-1)-1),2                ! Phi - ODD Row loop										ii: 1, 3, 5, ... , 1993 b
+					E_Fr(:,ii+1,i)=0                           ! Initialize EVEN phi points					(ii+1)	i1: 2, 4, 6, ... , 1994 	
+					E_Fi(:,ii+1,i)=0                           ! Initialize EVEN phi points					(i)     i2: 1, 2, 3, ... , 1995
+					do 32 mP=-P1,P																		!			mp: -1, 0, 1, 2
+						E_Fr(:,ii+1,i)=E_Fr(:,ii+1,i)+CC(mP)*E_Fr(:,ii+2*mP,i) ! Interpolation EVEN points	
+						E_Fi(:,ii+1,i)=E_Fi(:,ii+1,i)+CC(mP)*E_Fi(:,ii+2*mP,i) ! Interpolation EVEN points
+	   32     		continue
+	   35    	continue       ! Phi - ODD Row loop
+	   34  	continue       ! Theta - Column loop
+
+			do i=1,PLt(L-1)                          ! pattern lengt
+				do  ii=1,PLp(L-1)                          ! pattern length
+					E_F_1r(:,ii,i,ip)=E_Fr(:,ii,i)
+					E_F_1i(:,ii,i,ip)=E_Fi(:,ii,i)
+				enddo
+			enddo
+
+2110	continue        !subdomains
+
+		return
+end
+
+	subroutine iterative_5_phase(l,icolt,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi,dt10)
+USE config_obs
+
+IMPLICIT NONE
+integer :: ill,ill1,ill2
+integer ip1,ip2
+integer :: ip,icolt,io,ioo,ii,i,L
+real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+real(wp) :: tempr(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
+real(wp) :: tempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
+real(wp) cen_pat_ccar_ip1(3,1:(4**(NL+1)-1)/3)
+real(wp) I_grid_rhat1(3,2,PLp(0),PLt(0))
+complex(wp) :: Expjk
+real(wp) :: scalF
+integer im1
+real(wp) tempr1,tempi1
+real(wp) tempr2,tempi2
+real(wp) tempr3,tempi3
+real(wp) expjk_r,expjk_i
+real(wp) temp_r1,temp_i1,e_f_1_r1,e_f_1_i1
+real(wp) temp_r2,temp_i2,e_f_1_r2,e_f_1_i2
+real(wp) temp_r3,temp_i3,e_f_1_r3,e_f_1_i3
+real(WP) :: T0,T1
+real(WP) :: dt10
+integer ipb1(10000)
+integer ipe1(10000),lll
+
+           ill1=1
+           ill2=(ipe(l)-ipb(l)+1)/4
+	  do ill=ill1,ill2
+	  ipb1(ill)=(ill-1)*4+ipb(l)
+	  ipe1(ill)=ill*4+ipb(l)-1
+	  enddo
+
+	tempr=0
+	tempi=0
+          
+CALL CPU_TIME(T0)
+!$acc region
+           do 211 ill=ill1,ill2
+           do 25 ii=1,PLp(L-1)                          ! pattern length
+            do 33 i=1,PLt(L-1)                          ! pattern lengt
+             tempr1=0!tempr(1,ill,ii,i)
+             tempr2=0!tempr(2,ill,ii,i)
+             tempr3=0!tempr(3,ill,ii,i)
+             tempi1=0!tempi(1,ill,ii,i)
+             tempi2=0!tempi(2,ill,ii,i)
+             tempi3=0!tempi(3,ill,ii,i)
+              do ip=ipb1(ill),ipe1(ill)
+                  scalF=      I_grid_rhat1(1,icolt,ii,i)*cen_pat_ccar_ip1(1,ip)
+                  scalF=scalF+I_grid_rhat1(2,icolt,ii,i)*cen_pat_ccar_ip1(2,ip)
+                  scalF=scalF+I_grid_rhat1(3,icolt,ii,i)*cen_pat_ccar_ip1(3,ip)
+                  scalF=k0*scalF
+
+              Expjk_r=dCOS(scalF)
+              Expjk_i=dSIN(scalF)
+        
+              e_f_1_r1=(E_f_1r(1,ii,i,ip))
+              e_f_1_r2=(E_f_1r(2,ii,i,ip))
+              e_f_1_r3=(E_f_1r(3,ii,i,ip))
+              e_f_1_i1=(E_f_1i(1,ii,i,ip))
+              e_f_1_i2=(E_f_1i(2,ii,i,ip))
+              e_f_1_i3=(E_f_1i(3,ii,i,ip))
+              temp_r1=e_f_1_r1*expjk_r-e_f_1_i1*expjk_i
+              temp_r2=e_f_1_r2*expjk_r-e_f_1_i2*expjk_i
+              temp_r3=e_f_1_r3*expjk_r-e_f_1_i3*expjk_i
+              temp_i1=e_f_1_r1*expjk_i+e_f_1_i1*expjk_r
+              temp_i2=e_f_1_r2*expjk_i+e_f_1_i2*expjk_r
+              temp_i3=e_f_1_r3*expjk_i+e_f_1_i3*expjk_r
+              
+              tempr1=tempr1+temp_r1 ! pattern phase compensated
+              tempr2=tempr2+temp_r2 ! pattern phase compensated
+              tempr3=tempr3+temp_r3 ! pattern phase compensated
+              tempi1=tempi1+temp_i1 ! pattern phase compensated
+              tempi2=tempi2+temp_i2 ! pattern phase compensated
+              tempi3=tempi3+temp_i3 ! pattern phase compensated
+              enddo
+              tempr(1,ill,ii,i)=tempr1
+              tempr(2,ill,ii,i)=tempr2
+              tempr(3,ill,ii,i)=tempr3
+              tempi(1,ill,ii,i)=tempi1
+              tempi(2,ill,ii,i)=tempi2
+              tempi(3,ill,ii,i)=tempi3
+
+   33   continue
+   25        continue
+   211   continue        !subdomains
+!$acc end region
+
+CALL CPU_TIME(T1)
+	dt10=t1-t0
+
+	return
+	end
+
+	subroutine iterative_6_phase(l,icolt,tempr,tempi,hosttempr,hosttempi)
+
+USE config_obs
+
+IMPLICIT NONE
+integer :: ip,ip1,ip2,icolt,ioo,ii,i,L
+integer im1
+real(wp) :: tempr(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
+real(wp) :: tempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
+real(wp), hosttempr(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
+real(wp), hosttempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
+integer ill,ill1,ill2
+integer isize,istat
+integer ind(1000000)
+
+        do ip=ipb(L),ipe(L)
+        ip1=ip-ipb(l)+1
+        if(mod(ip1,4).eq.0) then
+        ill=ip1/4
+        else
+        ill=float(ip1)/4.+0.8
+        endif
+	ind(ip)=ill
+	enddo
+
+	isize=3*((ipe(l)-ipb(l)+1)/4)*plp(l-1)*plt(l-1)
+	call copy_cuda2host(tempr,hosttempr,isize)
+	call copy_cuda2host(tempi,hosttempi,isize)
+          do ip=ipb(L),ipe(L)
+          ioo=(iL(ip)-ipb(L-1))*PL(L-1)          ! offset index for L-1 level parent patch (large patch)
+	  ill=ind(ip)
+           do  ii=1,PLp(L-1)                          ! pattern length
+            do  i=1,PLt(L-1)                          ! pattern lengt
+          Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=cmplx(hosttempr(:,ill,ii,i),hosttempi(:,ill,ii,i),wp)
+          enddo
+          enddo
+          enddo
+
+
+	return
+	end
+	subroutine copy_cuda2host(a_cuda,a_host,n)
+        IMPLICIT NONE
+	real*8 :: a_cuda(n)
+	real*8 :: a_host(n)
+        integer n
+
+!$acc data copyout(a_cuda)
+	a_host=a_cuda
+!$acc end data 
+	return
+	end

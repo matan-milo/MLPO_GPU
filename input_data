@@ -1,0 +1,17 @@
+&FREQ fq0=30.D9 scale_f=1D0 /
+
+&GEOM_ANT_REFL Dm_sur_lamb=40.D0 h_sur_lamb=30.D0 theta0_deg=0.D0 theta_st_deg=29.1D0 F_sur_lamb=32.D0 decal_y_source_sur_lamb=0.D0 / 
+
+&OPTIONS feed_case=2 polar_case=1 /
+
+&OUV_CORNET Lx=2.14D-2 Ly=1.57D-2 /
+&TAPER_GAUSS taper=-12.D0 /
+
+&NUMBER_OF_LEVELS CL=2.D0 /
+
+&COARSE_GRID Os_pp=3.5D0 Os_tt=8.0D0 /
+
+&OBS_DOMAIN Ang_deg=180.0D0 Ang_phi_deg=360.D0 Phi_offset_deg=0.D0 / 
+
+&INTEGR_ORDER n1=8 n2=8 n_e=8 /
+!n1 selon rho; n2 selon psi

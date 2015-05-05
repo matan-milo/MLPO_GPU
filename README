@@ -1,0 +1,24 @@
+compile and build:
+make -f Makefile_ser
+
+inputs: (at the same level of the exe)
+input_data
+Gaussquad (directory)
+
+relevant output:
+ml2d_tot.txt
+
+This ascii file contains the results. It has 7 columns
+which I suggest to compare columns 3 or 4 (with those obtain from another version of the code, for example
+on the GPU.
+Generally, the results are identical when you do the computation only on the CPU.
+(diff ml2d_tot.txt.1 ml2d_tot.txt.2) gives no output meanning the two files are identical.
+where ml2d_tot.txt.1 is the results from algorithm 1 and ml2d_tot.txt.2 from algorithm 2.
+
+The piece of code which we deal is sub_iterative_interp.f95 and more closly at:
+call iterative_4_phase(l,e_f_1r,e_f_1i,tempr,tempi)
+
+
+
+
+

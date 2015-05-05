@@ -1,0 +1,219 @@
+SUBROUTINE integr_sur_un_patch(ip1)
+
+USE integr_Abram
+USE config_obs
+
+IMPLICIT NONE
+
+!integer, intent(in) :: ip
+integer :: ip,ip1
+integer :: io
+real(wp) :: rho_begin,rho_end,psi_begin,psi_end
+real(wp) :: vmin(n),vmax(n)
+REAL(wp),dimension(:,:), allocatable :: vari
+TYPE(point),dimension(:),allocatable :: point_surface
+TYPE(point),dimension(:,:),allocatable :: point_surface_ip
+COMPLEX(wp),dimension(:,:),allocatable :: integrand_prep_J  !,integrand_prep_M
+COMPLEX(wp),dimension(:,:,:),allocatable :: integrand_prep_J_ip  !,integrand_prep_M
+real(wp),dimension(:,:,:),allocatable :: real_integrand_prep_J_ip  !,integrand_prep_M
+real(wp),dimension(:,:,:),allocatable :: imag_integrand_prep_J_ip  !,integrand_prep_M
+REAL(wp) :: Coef 
+integer :: i_theC,i_phiC
+!REAL(wp),DIMENSION(3,3) :: matrice
+REAL(wp),DIMENSION(:,:,:), allocatable  :: C_grid_rhat1
+
+real(WP) :: T0,T1,T2,T3
+integer :: c0, c1, c2, c3 
+
+
+INTEGER :: i_wi
+COMPLEX(wp) :: integrand_th,integrand_ph
+COMPLEX(wp),DIMENSION(3) :: integrand_prep_J_iwi  !,integrand_prep_M_iwi
+TYPE(point) :: point_surface_iwi 
+TYPE(vect3) :: rprime_iwi 
+REAL(wp),DIMENSION(:,:,:), allocatable  :: rprime_iwi1
+!complex(wp) :: E_theC,E_phiC 
+complex(wp) :: E_theC,E_phiC,ctmp(3)
+COMPLEX(wp),DIMENSION(3) :: integrand_J
+COMPLEX(wp) :: deph_transl
+REAL(wp) :: scalC
+real(wp) :: rtmp(3),itmp(3),Ru1,Ru2,Ru3,Iu1,Iu2,Iu3
+real(wp) :: rtmp1,itmp1
+real(wp) :: rtmp2,itmp2
+real(wp) :: rtmp3,itmp3
+real(wp) :: RE_theC,RE_phiC,ie_thec,ie_phic
+real(wp) ::    r_deph_transl, i_deph_transl
+COMPLEX(wp),dimension(:,:,:,:),allocatable :: Uc
+
+
+      ALLOCATE(vari(n,n_wi))
+      ALLOCATE(point_surface(n_wi))
+      ALLOCATE(point_surface_ip(n_wi,ipe(NL)))
+      ALLOCATE(integrand_prep_J(3,n_wi))  !,integrand_prep_M(3,n_wi))
+      ALLOCATE(integrand_prep_J_ip(3,n_wi,ipe(NL)))  !,integrand_prep_M(3,n_wi))
+      ALLOCATE(real_integrand_prep_J_ip(3,n_wi,ipe(NL)))  !,integrand_prep_M(3,n_wi))
+      ALLOCATE(imag_integrand_prep_J_ip(3,n_wi,ipe(NL)))  !,integrand_prep_M(3,n_wi))
+      ALLOCATE(rprime_iwi1(3,n_wi,ipe(NL)))
+      ALLOCATE(C_grid_rhat1(3,PLp(NL),PLt(NL)))
+      ALLOCATE(Uc(3,ipb(nl):ipe(NL),PLp(NL),PLt(NL)))
+ 
+CALL CPU_TIME(T0)
+!call system_clock( count=c1 ) 
+
+      do ip1=ipb(NL),ipe(NL)
+
+       io=(ip1-ipb(NL))*PL(NL)
+       psi_begin=pmin(ip1)
+       psi_end=pmax(ip1)
+       rho_begin=rmin(ip1)
+       rho_end=rmax(ip1)
+       vmin=(/rho_begin,psi_begin/)
+       vmax=(/rho_end,psi_end/)
+
+       vari(:,:)=0._wp
+       CALL points_integr_rectangle(vmin,vmax,vari,Coef)
+       CALL prep_integrand(vari,point_surface,integrand_prep_J)
+       integrand_prep_J= -2._wp*integrand_prep_J*Coef
+	integrand_prep_J_ip(:,:,ip1)=integrand_prep_J(:,:)
+	real_integrand_prep_J_ip(:,:,ip1)=real(integrand_prep_J(:,:))
+	imag_integrand_prep_J_ip(:,:,ip1)=imag(integrand_prep_J(:,:))
+	point_surface_ip(:,ip1)=point_surface(:)
+       enddo
+
+       do ip=ipb(NL),ipe(NL)
+       point_surface(:)=point_surface_ip(:,ip)
+       do i_wi=1,n_wi
+          point_surface_iwi=point_surface(i_wi)
+          rprime_iwi=point_surface_iwi%syst3%ses_coord_car   !syst3=repere_obs  
+	  rprime_iwi1(1,i_wi,ip)=rprime_iwi%xx
+	  rprime_iwi1(2,i_wi,ip)=rprime_iwi%yy
+	  rprime_iwi1(3,i_wi,ip)=rprime_iwi%zz
+	enddo
+	enddo
+
+!!$acc  data copyout(C_grid_rhat1) 
+!!$acc parallel loop collapse(2) gang
+!!$acc kernels loop  independent collapse(2) gang 
+!!$acc loop vector (16)
+      do i_phiC=1,PLp(NL) 
+      do i_theC=1,PLt(NL)  
+	C_grid_rhat1(1,i_phiC,i_theC)=C_grid_rhat(i_phiC,i_theC)%xx
+	C_grid_rhat1(2,i_phiC,i_theC)=C_grid_rhat(i_phiC,i_theC)%yy
+	C_grid_rhat1(3,i_phiC,i_theC)=C_grid_rhat(i_phiC,i_theC)%zz
+	enddo
+	enddo
+!!$acc end kernels
+!!$acc end parallel loop
+
+
+CALL CPU_TIME(T1)
+
+!!$acc kernels loop  independent collapse(3) gang worker(16) 
+!!$acc kernels loop  collapse (2) gang  
+!!$acc kernels loop   gang  
+!!$acc kernels loop independent collapse(3) gang worker(16) vector(16) 
+!!$acc kernels loop collapse(3) gang worker(16) vector(16) 
+!!$acc kernels loop  independent
+!!$acc kernels loop  independent collapse(3) gang 
+	print*,' ip=',ipe(nl)-ipb(nl)
+	print*,' plp(nl)=',plp(nl)
+	print*,' plt(nl)=',plt(nl)
+	print*,' size gpu=',(ipe(nl)-ipb(nl))*plp(nl)*plt(nl)*3*16
+	!stop
+!!$acc kernels 
+
+!$acc kernels loop gang worker(64) vector
+!!$acc kernels loop collapse(3) gang worker(16) vector
+!!$acc kernels loop collapse(3) gang worker(16) vector(16) 
+!!$acc kernels loop collapse(3) gang worker(8)
+!!$acc kernels loop collapse(3) gang 
+  do 10 ip=ipb(NL),ipe(NL) 
+  do 11 i_phiC=1,PLp(NL)   !-1  for phi=2*pi          ! phi pattern length (coarse grid)
+!!$acc loop gang 
+  do 12 i_theC=1,PLt(NL)              ! theta pattern length (coarse grid)
+    !io=(ip-ipb(NL))*PL(NL)
+
+   re_theC = 0._wp
+   ie_theC = 0._wp
+   re_phiC = 0._wp
+   ie_phiC = 0._wp
+!$acc loop vector 
+!!$acc loop vector (128)
+   do i_wi=1,n_wi
+   Rtmp1=real_integrand_prep_J_ip(1,i_wi,ip)
+   itmp1=imag_integrand_prep_J_ip(1,i_wi,ip)
+   Rtmp2=real_integrand_prep_J_ip(2,i_wi,ip)
+   itmp2=imag_integrand_prep_J_ip(2,i_wi,ip)
+   Rtmp3=real_integrand_prep_J_ip(3,i_wi,ip)
+   itmp3=imag_integrand_prep_J_ip(3,i_wi,ip)
+   Ru1=M12_surf_sph_obs(i_phiC,i_theC,1,1)*Rtmp1 + M12_surf_sph_obs(i_phiC,i_theC,1,2)*Rtmp2 + M12_surf_sph_obs(i_phiC,i_theC,1,3)*Rtmp3
+   Iu1=M12_surf_sph_obs(i_phiC,i_theC,1,1)*Itmp1 + M12_surf_sph_obs(i_phiC,i_theC,1,2)*Itmp2 + M12_surf_sph_obs(i_phiC,i_theC,1,3)*Itmp3
+   Ru2=M12_surf_sph_obs(i_phiC,i_theC,2,1)*Rtmp1 + M12_surf_sph_obs(i_phiC,i_theC,2,2)*Rtmp2 + M12_surf_sph_obs(i_phiC,i_theC,2,3)*Rtmp3
+   Iu2=M12_surf_sph_obs(i_phiC,i_theC,2,1)*Itmp1 + M12_surf_sph_obs(i_phiC,i_theC,2,2)*Itmp2 + M12_surf_sph_obs(i_phiC,i_theC,2,3)*Itmp3
+   Ru3=M12_surf_sph_obs(i_phiC,i_theC,3,1)*Rtmp1 + M12_surf_sph_obs(i_phiC,i_theC,3,2)*Rtmp2 + M12_surf_sph_obs(i_phiC,i_theC,3,3)*Rtmp3
+   Iu3=M12_surf_sph_obs(i_phiC,i_theC,3,1)*Itmp1 + M12_surf_sph_obs(i_phiC,i_theC,3,2)*Itmp2 + M12_surf_sph_obs(i_phiC,i_theC,3,3)*Itmp3
+
+    scalC=      C_grid_rhat1(1,i_phiC,i_theC)*rprime_iwi1(1,i_wi,ip)
+    scalC=scalC+C_grid_rhat1(2,i_phiC,i_theC)*rprime_iwi1(2,i_wi,ip)
+    scalC=scalC+C_grid_rhat1(3,i_phiC,i_theC)*rprime_iwi1(3,i_wi,ip)
+    scalC=k0*scalC
+
+    r_deph_transl=cos(scalc)
+    i_deph_transl=sin(scalc)
+ 
+    re_thec=re_thec+(ru1*r_deph_transl-iu1*i_deph_transl)*wi(i_wi)
+    ie_thec=ie_thec+(r_deph_transl*iu1+ru1*i_deph_transl)*wi(i_wi)
+    re_phic=re_phic+(ru2*r_deph_transl-iu2*i_deph_transl)*wi(i_wi)
+    ie_phic=ie_phic+(r_deph_transl*iu2+ru2*i_deph_transl)*wi(i_wi)
+
+   end do
+
+    Ru1=M12_sph_obs_obs(i_phiC,i_theC,1,1)*re_thec + M12_sph_obs_obs(i_phiC,i_theC,1,2)*Re_phic
+    Iu1=M12_sph_obs_obs(i_phiC,i_theC,1,1)*Ie_thec + M12_sph_obs_obs(i_phiC,i_theC,1,2)*Ie_phic
+    Ru2=M12_sph_obs_obs(i_phiC,i_theC,2,1)*re_thec + M12_sph_obs_obs(i_phiC,i_theC,2,2)*re_phic
+    Iu2=M12_sph_obs_obs(i_phiC,i_theC,2,1)*ie_thec + M12_sph_obs_obs(i_phiC,i_theC,2,2)*ie_phic
+    Ru3=M12_sph_obs_obs(i_phiC,i_theC,3,1)*re_thec + M12_sph_obs_obs(i_phiC,i_theC,3,2)*re_phic
+    Iu3=M12_sph_obs_obs(i_phiC,i_theC,3,1)*ie_thec + M12_sph_obs_obs(i_phiC,i_theC,3,2)*ie_phic
+
+    Uc(1,ip,i_phiC,i_theC) = cmplx(Ru1,Iu1,wp)
+    Uc(2,ip,i_phiC,i_theC) = cmplx(Ru2,Iu2,wp)
+    Uc(3,ip,i_phiC,i_theC) = cmplx(Ru3,Iu3,wp)
+    !Ucar(1,1,io+(i_phiC-1)*PLt(NL)+i_theC) = cmplx(Ru1,Iu1,wp)
+    !Ucar(2,1,io+(i_phiC-1)*PLt(NL)+i_theC) = cmplx(Ru2,Iu2,wp) 
+    !Ucar(3,1,io+(i_phiC-1)*PLt(NL)+i_theC) = cmplx(Ru3,Iu3,wp)
+
+
+  12 continue
+  11 continue
+  10 continue
+!!$acc end kernels
+!!$acc end data
+
+CALL CPU_TIME(T2)
+!!$acc kernels 
+    do ip=ipb(NL),ipe(NL) 
+    io=(ip-ipb(NL))*PL(NL)
+    do i_phiC=1,PLp(NL)  
+    do i_theC=1,PLt(NL)    
+    Ucar(1,1,io+(i_phiC-1)*PLt(NL)+i_theC) = Uc(1,ip,i_phiC,i_theC)
+    Ucar(2,1,io+(i_phiC-1)*PLt(NL)+i_theC) = Uc(2,ip,i_phiC,i_theC)
+    Ucar(3,1,io+(i_phiC-1)*PLt(NL)+i_theC) = Uc(3,ip,i_phiC,i_theC)
+    enddo
+    enddo
+    enddo
+!!$acc end kernels
+CALL CPU_TIME(T3)
+
+   DEALLOCATE(vari)
+   DEALLOCATE(point_surface)
+   DEALLOCATE(integrand_prep_J)
+!call system_clock( count=c2 ) 
+	print*,' in subroutine integr_sur_un_patch, t0,t1,t2,t3=',t0,t1,t2,t3
+	print*,' in subroutine integr_sur_un_patch, t1-t0=',t1-t0
+	print*,' in subroutine integr_sur_un_patch, t2-t1=',t2-t1
+	print*,' in subroutine integr_sur_un_patch, t3-t2=',t3-t2
+	print*,' in subroutine integr_sur_un_patch, t3-t0=',t3-t0
+
+	!print*,' subroutine integr_sur_un_patch, c2-c1=',(c2 - c1)/1e6 
+END SUBROUTINE integr_sur_un_patch
+
