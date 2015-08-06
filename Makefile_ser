@@ -1,9 +1,9 @@
 # Makefile created by mkmf $Id: mkmf,v 18.0 2010/03/02 23:26:08 fms Exp $ 
-FC=pgfortran
+FC=gfortran
 #FFLAGS=-i8 -mcmodel=medium -C
 #LDFLAGS=-i8 -mcmodel=medium -C
-FFLAGS=-i8 -mcmodel=medium 
-LDFLAGS=-i8 -mcmodel=medium 
+FFLAGS=-m64 -mcmodel=medium -ffree-line-length-none -I/home/matan/projects/cfortran/UnitTestUtils/
+LDFLAGS=-mcmodel=medium -m64 -L/home/matan/projects/cfortran/UnitTestUtils -lUnitTestWrappers
 
 
 .DEFAULT:

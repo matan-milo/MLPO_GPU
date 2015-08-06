@@ -24,18 +24,18 @@ REAL(wp),DIMENSION(3,3) :: M12_source_obs,M12_obs_source
 TYPE(vect3) :: O1,O2,O3  !circumscribing sphere centers 
 REAL(wp) :: R1,R2,R3     !circumscribing sphere radii
 
-INTERFACE
+!INTERFACE
 
- SUBROUTINE parabole(coord_integr,norm_sort,omega,var)
-  USE type_point
-  IMPLICIT NONE
-  REAL(wp), intent(IN) :: var(:)
-  TYPE(vect3), intent(OUT) :: coord_integr
-  TYPE(vect3), intent(OUT) :: norm_sort
-  REAL(wp), intent(OUT) :: omega
- END SUBROUTINE parabole
-
-END INTERFACE
+! SUBROUTINE parabole(coord_integr,norm_sort,omega,var)
+!  USE type_point
+!  IMPLICIT NONE
+!  REAL(wp), intent(IN) :: var(:)
+!  TYPE(vect3), intent(OUT) :: coord_integr
+!  TYPE(vect3), intent(OUT) :: norm_sort
+!  REAL(wp), intent(OUT) :: omega
+! END SUBROUTINE parabole
+!
+!END INTERFACE
 
 INTERFACE def_repere_source
  MODULE PROCEDURE def_repere_source

@@ -1,136 +1,91 @@
-SUBROUTINE iterative_interp(icol)
-! fait interpol iterative
-!computes refl pattern in refl coord system on its fine grid
+module iterative_modules
+ contains
+
+SUBROUTINE gen_coeff(I_grid_rhat1,cen_pat_ccar_ip1)
 
 USE config_obs
-!use device_alloc_mem
 
 IMPLICIT NONE
-integer, intent(out) :: icol
+integer :: icol
 integer :: ip,icolt,io,ioo,ii,i,L
 integer ::i2,i1,mP 
 type(vect3),dimension(2,PLp(0),PLt(0)) :: I_grid_rhat
-complex(wp) :: Expjk
-real(wp) :: scalC,scalF
-complex(wp), dimension(3,PLp(0),PLt(0)) :: E_C   !E field vector values on coarse grids at successive levels
-real(wp), dimension(:,:), allocatable  :: e_f_1r
-real(wp), dimension(:,:), allocatable  :: e_f_1i
-real(wp),  dimension(:,:), allocatable  :: tempr,tempi
-real(wp),  dimension(:,:), allocatable  :: hosttempr,hosttempi
-
-
-integer isize
 
 real(wp) :: dth,th,dph,ph
-REAL(wp),DIMENSION(:,:,:,:), allocatable  :: I_grid_rhat1
-REAL(wp),DIMENSION(:,:), allocatable  :: cen_pat_ccar_ip1
-real(WP) :: T0,T1,T2,T3,t4,t5,t6,t7
-real(WP) :: dt10,dt21,dt32,dt43,dt54,dt65,dt76
-real(WP) :: ddt,ddt10
-real(WP) :: dtl(5,20)
+REAL(wp),DIMENSION(3,0:nl,2,plp(0),plt(0))  :: I_grid_rhat1
+REAL(wp) cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3)
 
-     ALLOCATE(cen_pat_ccar_ip1(3,1:(4**(NL+1)-1)/3))
-     ALLOCATE(I_grid_rhat1(3,2,PLp(0),PLt(0)))
+REAL(wp),DIMENSION(:,:,:,:,:), allocatable  :: I_grid_rhat1_t
+REAL(wp),DIMENSION(:,:,:), allocatable  :: cen_pat_ccar_ip1_t
+
+     ALLOCATE(cen_pat_ccar_ip1_t(3,nl,1:(4**(NL+1)-1)/3))
+     ALLOCATE(I_grid_rhat1_t(3,0:nl,2,PLp(0),PLt(0)))
+
 
       icol=1 
       I_grid_rhat=vect3(0._wp,0._wp,0._wp)
-      I_grid_rhat1=0._wp
+      I_grid_rhat1_t=0._wp
+
+!!$acc kernels 
       do ii=1,PLp(NL)
        do i=1,PLt(NL)
-        I_grid_rhat1(1,icol,ii,i)=C_grid_rhat(ii,i)%xx
-        I_grid_rhat1(2,icol,ii,i)=C_grid_rhat(ii,i)%yy
-        I_grid_rhat1(3,icol,ii,i)=C_grid_rhat(ii,i)%zz
+        I_grid_rhat1_t(1,nl,icol,ii,i)=C_grid_rhat(ii,i)%xx
+        I_grid_rhat1_t(2,nl,icol,ii,i)=C_grid_rhat(ii,i)%yy
+        I_grid_rhat1_t(3,nl,icol,ii,i)=C_grid_rhat(ii,i)%zz
        end do
       end do
+!!$acc end kernels
 
-
-! allocating maximal size for temp array
-
-	  isize=30000000/2
-CALL CPU_TIME(T0)
-          ALLOCATE(tempr(3,isize))
-          ALLOCATE(tempi(3,isize))
-          ALLOCATE(hosttempr(3,isize))
-          ALLOCATE(hosttempi(3,isize))
-          ALLOCATE(e_f_1r(3,isize))
-          ALLOCATE(e_f_1i(3,isize))
-CALL CPU_TIME(T1)
-	print*,' time for allocation:',t1-t0
-	call iterative_0_phase(nl,icol,tempr,tempi)
-
-      do 20 L=NL,1,(-1)                        ! for all Levels
+      do 20  L=NL,1,(-1)                        ! for all Levels
        PRINT *,'L=',L
        icolt=3-icol 
-
-       do i=1,(PL(L-1)*(ipe(L-1)-ipb(L-1)+1))  ! Initialize patterns for level L-1
-         Ucar(:,icolt,i)=0      
-       end do
 
        !grid of directions at level (L-1)
        dth=Ang/(PLt(L-1)-1-2*NP)              ! theta increment at level L-1
        dph=Ang_phi/(PLp(L-1)-1-2*NP)              ! phi increment at level L-1
+
        do 7 ii=1,PLp(L-1)
         ph=(ii-1-NP)*dph+Phi_offset
        do 8 i=1,PLt(L-1)
         th=(i-1-NP)*dth                 ! Observation angle
         I_grid_rhat(icolt,ii,i)=coor_car_de(coord_spher(1._wp,th,ph))
-        I_grid_rhat1(1,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%xx
-        I_grid_rhat1(2,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%yy
-        I_grid_rhat1(3,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%zz
     8  continue              
     7  continue
+!!$acc kernels 
+!!$acc region
+       do  ii=1,PLp(L-1)
+       do  i=1,PLt(L-1)
+        I_grid_rhat1_t(1,l-1,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%xx
+        I_grid_rhat1_t(2,l-1,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%yy
+        I_grid_rhat1_t(3,l-1,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%zz
+	enddo
+	enddo
           do ip=ipb(L),ipe(L)
-          cen_pat_ccar_ip1(1,ip)=cen_pat_ccar_ip(ip)%xx
-          cen_pat_ccar_ip1(2,ip)=cen_pat_ccar_ip(ip)%yy
-          cen_pat_ccar_ip1(3,ip)=cen_pat_ccar_ip(ip)%zz
+          cen_pat_ccar_ip1_t(1,l,ip)=cen_pat_ccar_ip(ip)%xx
+          cen_pat_ccar_ip1_t(2,l,ip)=cen_pat_ccar_ip(ip)%yy
+          cen_pat_ccar_ip1_t(3,l,ip)=cen_pat_ccar_ip(ip)%zz
 	  enddo
 
-CALL CPU_TIME(T1)
-	!call iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi)
-	call iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,tempr,tempi)
-!!$acc end data region
-CALL CPU_TIME(T2)
-!!-----------------------------------------------------------------------------------------------------
-!!!! Matan here is the call for the problematic subroutine 
-	call iterative_4_phase(l,e_f_1r,e_f_1i,tempr,tempi)
-!!-----------------------------------------------------------------------------------------------------
-	!print*,' after phase 4'
-CALL CPU_TIME(T5)
-	call iterative_5_phase(l,icolt,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi,ddt)
-	!print*,' after phase 5'
-CALL CPU_TIME(T6)
-
-	e_f_1r=0
-	e_f_1i=0
-
         icol=icolt 
-	dt21=dt21+t2-t1
-	dt54=dt54+t5-t2
-	dt65=dt65+t6-t5
-	dtl(1,l)=t2-t1
-	dtl(2,l)=t5-t2
-	dtl(3,l)=t6-t5
 
+!!$acc end kernels
+!!$acc end region
+	!enddo
    20 continue          !levels
-	l=1
-	call iterative_6_phase(l,icolt,tempr,tempi,hosttempr,hosttempi)
-print*,' in subroutine phase1 =',dt21
-print*,' in subroutine phase4 =',dt54
-print*,' in subroutine phase5 =',dt65
-print*,'       phases  phase1  phase2   phase3'
-print*,'  L     '
-	do l=nl,1,-1
-print 111,l,(dtl(ii,l),ii=1,3)      
-111	format(' ',i3,4x,5(f5.2,3x))
-	enddo
-   
-END SUBROUTINE iterative_interp
 
+I_grid_rhat1=I_grid_rhat1_t
+cen_pat_ccar_ip1=cen_pat_ccar_ip1_t
+!$acc update  device (I_grid_rhat1,cen_pat_ccar_ip1)
+!!$acc kernels 
+!!$acc end kernels
+	
+
+return
+END SUBROUTINE gen_coeff
 
 	subroutine iterative_0_phase(l,icol,tempr,tempi)
 
 USE config_obs
-!use device_alloc_mem
 
 IMPLICIT NONE
 integer icol
@@ -139,10 +94,10 @@ integer :: ip,icolt,io,ioo,ii,i,L
 real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
 real(wp) ::  tempi(3,ipb(l):ipe(L),plp(l),plt(l))
 
-!!$acc declare present(tempr,tempi)
-!$acc region
 	tempr=0
 	tempi=0
+!!$acc region
+!$acc kernels
           do ip=ipb(l),ipe(l)          
 	    io=(ip-ipb(L))*PL(L)                   ! offset index for L level patch (small patch)
 	  do ii=1,PLp(L)               
@@ -152,7 +107,8 @@ real(wp) ::  tempi(3,ipb(l):ipe(L),plp(l),plt(l))
 	  enddo
 	  enddo
 	  enddo
-!$acc end region
+!!$acc end region
+!$acc end kernels
 
 	return
 	end
@@ -170,23 +126,24 @@ real(wp) :: Expjk_r,Expjk_i
 real(wp) :: scalC
 real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
 real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
-REAL(wp),DIMENSION(3,2,plp(0),plt(0))  :: I_grid_rhat1
-REAL(wp) cen_pat_ccar_ip1(3,1:(4**(NL+1)-1)/3)
-real*8 tempr1,tempr2,tempr3
-real*8 tempi1,tempi2,tempi3
-real*8 tempexp_r1,tempexp_i1
-real*8 tempexp_r2,tempexp_i2
-real*8 tempexp_r3,tempexp_i3
+REAL(wp),DIMENSION(3,0:nl,2,plp(0),plt(0))  :: I_grid_rhat1
+REAL(wp) cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3)
+real(wp) tempr1,tempr2,tempr3
+real(wp) tempi1,tempi2,tempi3
+real(wp) tempexp_r1,tempexp_i1
+real(wp) tempexp_r2,tempexp_i2
+real(wp) tempexp_r3,tempexp_i3
 
-integer :: mP
-
-!$acc kernels loop collapse(3) 
+!!$acc kernels loop collapse(3) 
+!!$acc region
+!!$acc kernels present(tempr,tempi,I_grid_rhat1,cen_pat_ccar_ip1)
+!$acc kernels present(tempr,tempi,I_grid_rhat1,cen_pat_ccar_ip1)
        do 21 ip=ipb(l),ipe(l)                 ! for all L level patches (small patches)
 	  do 22 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
 	     do 26 i=1,PLt(L)                    ! pattern length theta, coarse (L level)
-                  scalC=      I_grid_rhat1(1,icol,ii,i)*cen_pat_ccar_ip1(1,ip)
-                  scalC=scalC+I_grid_rhat1(2,icol,ii,i)*cen_pat_ccar_ip1(2,ip)
-                  scalC=scalC+I_grid_rhat1(3,icol,ii,i)*cen_pat_ccar_ip1(3,ip)
+                  scalC=      I_grid_rhat1(1,l,icol,ii,i)*cen_pat_ccar_ip1(1,l,ip)
+                  scalC=scalC+I_grid_rhat1(2,l,icol,ii,i)*cen_pat_ccar_ip1(2,l,ip)
+                  scalC=scalC+I_grid_rhat1(3,l,icol,ii,i)*cen_pat_ccar_ip1(3,l,ip)
                   scalC=k0*scalC
 
               Expjk_r=COS(scalC)
@@ -213,11 +170,13 @@ integer :: mP
        22   continue
 
        21   continue
+!!$acc end region
+!$acc end kernels
+
 	return
 	end
 
-
-subroutine iterative_4_phase(l,e_f_1r,e_f_1i,tempr,tempi)
+subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
 		USE config_obs
 
 		IMPLICIT NONE
@@ -230,8 +189,8 @@ subroutine iterative_4_phase(l,e_f_1r,e_f_1i,tempr,tempi)
 		real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
 		real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fr
 		real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fi
-		real*8 tempr1(3,20000,20000)
-		real*8 tempi1(3,20000,20000)
+		real(wp) tempr1(3,20000,20000)
+		real(wp) tempi1(3,20000,20000)
 		integer :: mP
 
 		e_f_1r=0
@@ -292,103 +251,177 @@ subroutine iterative_4_phase(l,e_f_1r,e_f_1i,tempr,tempi)
 		return
 end
 
-	subroutine iterative_5_phase(l,icolt,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi,dt10)
+subroutine iterative_4_phase(l,e_f_1r,e_f_1i,tempr,tempi)
+		USE config_obs
+
+		IMPLICIT NONE
+		integer i1,i2
+		integer :: ip,io,ioo,ii,i,L
+		real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
+		real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
+
+		real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+		real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+		real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fr
+		real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fi
+		integer :: mP
+
+		e_f_1r=0
+		e_f_1i=0
+        !call iterative_4_phase_host(p,p1,cc, 1, ipe(l) - ipb(l) + 1,plp(l),plt(l),plp(l-1),plt(l-1),e_f_1r,tempr)
+        !call iterative_4_phase_host(p,p1,cc, 1, ipe(l) - ipb(l) + 1,plp(l),plt(l),plp(l-1),plt(l-1),e_f_1i,tempi)
+
+		return
+end
+
+
+
+subroutine test_array_storage(e_f_1r, levelIndex)
+use UnitTestUtilsDecl
+    IMPLICIT NONE
+    character(len = 128) :: fileName, path
+    real*8, dimension(:,:,:,:) :: e_f_1r
+    real*8, dimension(:,:,:,:), allocatable :: e_f_2r
+    integer, dimension(:), allocatable :: dims
+    integer :: elementSize, levelIndex, allocStat
+
+    write (fileName, "(A6,I1,A4,A1)"), "e_f_1r", levelIndex, ".arr",char(0)
+    path = fileName//char(0)
+    print *, "dimensions of e_f_1r: ", shape(e_f_1r)
+    call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), path)
+    call Queryarray(elementSize, dims, path)
+    ALLOCATE(e_f_2r(dims(1), dims(2), dims(3), dims(4)), STAT=allocStat)
+    print *, "allocating with shape: ", dims, " return code: ", allocStat
+    call LoadArray(e_f_2r, dims, size(dims), path)
+    write (fileName, "(A6,I1,A4,A1)"), "e_f_2r", levelIndex, ".arr",char(0)
+    path = fileName//char(0)
+    print *, "dimensions of e_f_1r: ", shape(e_f_2r)
+    if((sum(abs(e_f_1r-e_f_2r)).ne.0).and.(sum(abs(abs(e_f_1r)-abs(e_f_2r))).ne.0)) then
+        print *, "ERROR: arrays not equal"
+    else
+        print *, "SUCCESS"
+    endif
+    call SaveArray(e_f_1r, shape(e_f_2r), size(shape(e_f_2r)), path)
+
+end subroutine
+
+
+
+
+subroutine iterative_5_phase(l,icolt,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi,dt10)
 USE config_obs
+USE UnitTestUtilsDecl
+    IMPLICIT NONE
+    integer :: ill,ill1,ill2
+    integer ip1,ip2
+    integer :: ip,icolt,io,ioo,ii,i,L
 
-IMPLICIT NONE
-integer :: ill,ill1,ill2
-integer ip1,ip2
-integer :: ip,icolt,io,ioo,ii,i,L
-real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
-real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
-real(wp) :: tempr(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
-real(wp) :: tempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
-real(wp) cen_pat_ccar_ip1(3,1:(4**(NL+1)-1)/3)
-real(wp) I_grid_rhat1(3,2,PLp(0),PLt(0))
-complex(wp) :: Expjk
-real(wp) :: scalF
-integer im1
-real(wp) tempr1,tempi1
-real(wp) tempr2,tempi2
-real(wp) tempr3,tempi3
-real(wp) expjk_r,expjk_i
-real(wp) temp_r1,temp_i1,e_f_1_r1,e_f_1_i1
-real(wp) temp_r2,temp_i2,e_f_1_r2,e_f_1_i2
-real(wp) temp_r3,temp_i3,e_f_1_r3,e_f_1_i3
-real(WP) :: T0,T1
-real(WP) :: dt10
-integer ipb1(10000)
-integer ipe1(10000),lll
+    real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+    real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+    real(wp) :: tempr(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
+    real(wp) :: tempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
+    real(wp) cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3)
+    real(wp) I_grid_rhat1(3,0:nl,2,PLp(0),PLt(0))
+    complex(wp) :: Expjk
+    real(wp) :: scalF
+    integer im1
+    real(wp) tempr1,tempi1
+    real(wp) tempr2,tempi2
+    real(wp) tempr3,tempi3
+    real(wp) expjk_r,expjk_i
+    real(wp) temp_r1,temp_i1,e_f_1_r1,e_f_1_i1
+    real(wp) temp_r2,temp_i2,e_f_1_r2,e_f_1_i2
+    real(wp) temp_r3,temp_i3,e_f_1_r3,e_f_1_i3
+    real(WP) :: T0,T1
+    real(WP) :: dt10
+    integer ipb1(10000)
+    integer ipe1(10000),lll
 
-           ill1=1
-           ill2=(ipe(l)-ipb(l)+1)/4
-	  do ill=ill1,ill2
-	  ipb1(ill)=(ill-1)*4+ipb(l)
-	  ipe1(ill)=ill*4+ipb(l)-1
-	  enddo
+    call test_array_storage(e_f_1r, L)
 
-	tempr=0
-	tempi=0
-          
-CALL CPU_TIME(T0)
-!$acc region
-           do 211 ill=ill1,ill2
-           do 25 ii=1,PLp(L-1)                          ! pattern length
+    ill1=1
+    ill2=(ipe(l)-ipb(l)+1)/4
+    do ill=ill1,ill2
+        ipb1(ill)=(ill-1)*4+ipb(l)
+        ipe1(ill)=ill*4+ipb(l)-1
+    enddo
+
+    tempr=0
+    tempi=0
+
+    CALL CPU_TIME(T0)
+!!$acc region
+
+!!$acc kernels present(tempr,tempi,E_f_1r,E_f_1i,I_grid_rhat1,cen_pat_ccar_ip1)
+!$acc kernels  loop gang worker(64) vector present(tempr,tempi,E_f_1r,E_f_1i,I_grid_rhat1,cen_pat_ccar_ip1) 
+
+!!$acc kernels present(tempr,tempi,E_f_1r,E_f_1i)
+    do 211 ill=ill1,ill2
+        do 25 ii=1,PLp(L-1)                          ! pattern length
             do 33 i=1,PLt(L-1)                          ! pattern lengt
-             tempr1=0!tempr(1,ill,ii,i)
-             tempr2=0!tempr(2,ill,ii,i)
-             tempr3=0!tempr(3,ill,ii,i)
-             tempi1=0!tempi(1,ill,ii,i)
-             tempi2=0!tempi(2,ill,ii,i)
-             tempi3=0!tempi(3,ill,ii,i)
-              do ip=ipb1(ill),ipe1(ill)
-                  scalF=      I_grid_rhat1(1,icolt,ii,i)*cen_pat_ccar_ip1(1,ip)
-                  scalF=scalF+I_grid_rhat1(2,icolt,ii,i)*cen_pat_ccar_ip1(2,ip)
-                  scalF=scalF+I_grid_rhat1(3,icolt,ii,i)*cen_pat_ccar_ip1(3,ip)
-                  scalF=k0*scalF
+                tempr1=0!tempr(1,ill,ii,i)
+                tempr2=0!tempr(2,ill,ii,i)
+                tempr3=0!tempr(3,ill,ii,i)
+                tempi1=0!tempi(1,ill,ii,i)
+                tempi2=0!tempi(2,ill,ii,i)
+                tempi3=0!tempi(3,ill,ii,i)
+                !do ip=ipb1(ill),ipe1(ill)
+!$acc loop vector 
+                do ip1=1,4
+                    ip=ipb(l)+(ill-1)*4+ip1-1
+                    scalF=      I_grid_rhat1(1,l-1,icolt,ii,i)*cen_pat_ccar_ip1(1,l,ip)
+                    scalF=scalF+I_grid_rhat1(2,l-1,icolt,ii,i)*cen_pat_ccar_ip1(2,l,ip)
+                    scalF=scalF+I_grid_rhat1(3,l-1,icolt,ii,i)*cen_pat_ccar_ip1(3,l,ip)
+                    scalF=k0*scalF
 
-              Expjk_r=dCOS(scalF)
-              Expjk_i=dSIN(scalF)
+                    Expjk_r=COS(scalF)
+                    Expjk_i=SIN(scalF)
         
-              e_f_1_r1=(E_f_1r(1,ii,i,ip))
-              e_f_1_r2=(E_f_1r(2,ii,i,ip))
-              e_f_1_r3=(E_f_1r(3,ii,i,ip))
-              e_f_1_i1=(E_f_1i(1,ii,i,ip))
-              e_f_1_i2=(E_f_1i(2,ii,i,ip))
-              e_f_1_i3=(E_f_1i(3,ii,i,ip))
-              temp_r1=e_f_1_r1*expjk_r-e_f_1_i1*expjk_i
-              temp_r2=e_f_1_r2*expjk_r-e_f_1_i2*expjk_i
-              temp_r3=e_f_1_r3*expjk_r-e_f_1_i3*expjk_i
-              temp_i1=e_f_1_r1*expjk_i+e_f_1_i1*expjk_r
-              temp_i2=e_f_1_r2*expjk_i+e_f_1_i2*expjk_r
-              temp_i3=e_f_1_r3*expjk_i+e_f_1_i3*expjk_r
+                    e_f_1_r1=(E_f_1r(1,ii,i,ip))
+                    e_f_1_r2=(E_f_1r(2,ii,i,ip))
+                    e_f_1_r3=(E_f_1r(3,ii,i,ip))
+                    e_f_1_i1=(E_f_1i(1,ii,i,ip))
+                    e_f_1_i2=(E_f_1i(2,ii,i,ip))
+                    e_f_1_i3=(E_f_1i(3,ii,i,ip))
+
+                    temp_r1=e_f_1_r1*expjk_r-e_f_1_i1*expjk_i
+                    temp_r2=e_f_1_r2*expjk_r-e_f_1_i2*expjk_i
+                    temp_r3=e_f_1_r3*expjk_r-e_f_1_i3*expjk_i
+                    temp_i1=e_f_1_r1*expjk_i+e_f_1_i1*expjk_r
+                    temp_i2=e_f_1_r2*expjk_i+e_f_1_i2*expjk_r
+                    temp_i3=e_f_1_r3*expjk_i+e_f_1_i3*expjk_r
               
-              tempr1=tempr1+temp_r1 ! pattern phase compensated
-              tempr2=tempr2+temp_r2 ! pattern phase compensated
-              tempr3=tempr3+temp_r3 ! pattern phase compensated
-              tempi1=tempi1+temp_i1 ! pattern phase compensated
-              tempi2=tempi2+temp_i2 ! pattern phase compensated
-              tempi3=tempi3+temp_i3 ! pattern phase compensated
-              enddo
-              tempr(1,ill,ii,i)=tempr1
-              tempr(2,ill,ii,i)=tempr2
-              tempr(3,ill,ii,i)=tempr3
-              tempi(1,ill,ii,i)=tempi1
-              tempi(2,ill,ii,i)=tempi2
-              tempi(3,ill,ii,i)=tempi3
+                    tempr1=tempr1+temp_r1 ! pattern phase compensated
+                    tempr2=tempr2+temp_r2 ! pattern phase compensated
+                    tempr3=tempr3+temp_r3 ! pattern phase compensated
+                    tempi1=tempi1+temp_i1 ! pattern phase compensated
+                    tempi2=tempi2+temp_i2 ! pattern phase compensated
+                    tempi3=tempi3+temp_i3 ! pattern phase compensated
+                enddo
+              
+                tempr(1,ill,ii,i)=tempr1
+                tempr(2,ill,ii,i)=tempr2
+                tempr(3,ill,ii,i)=tempr3
+                tempi(1,ill,ii,i)=tempi1
+                tempi(2,ill,ii,i)=tempi2
+                tempi(3,ill,ii,i)=tempi3
 
-   33   continue
-   25        continue
-   211   continue        !subdomains
-!$acc end region
+33          continue
+25      continue
+211 continue        !subdomains
+!!$acc end region
+!$acc end kernels 
 
-CALL CPU_TIME(T1)
-	dt10=t1-t0
+    CALL CPU_TIME(T1)
+    dt10=t1-t0
 
-	return
-	end
+    return
 
-	subroutine iterative_6_phase(l,icolt,tempr,tempi,hosttempr,hosttempi)
+end subroutine
+
+
+!subroutine iterative_6_phase(l,icolt,tempr,tempi,hosttempr,hosttempi)
+subroutine iterative_6_phase(l,icolt,tempr,tempi)
 
 USE config_obs
 
@@ -397,8 +430,8 @@ integer :: ip,ip1,ip2,icolt,ioo,ii,i,L
 integer im1
 real(wp) :: tempr(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
 real(wp) :: tempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
-real(wp), hosttempr(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
-real(wp), hosttempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
+!real(wp), hosttempr(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
+!real(wp), hosttempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
 integer ill,ill1,ill2
 integer isize,istat
 integer ind(1000000)
@@ -412,19 +445,26 @@ integer ind(1000000)
         endif
 	ind(ip)=ill
 	enddo
+!$acc update host(tempr,tempi)
 
-	isize=3*((ipe(l)-ipb(l)+1)/4)*plp(l-1)*plt(l-1)
-	call copy_cuda2host(tempr,hosttempr,isize)
-	call copy_cuda2host(tempi,hosttempi,isize)
+	!isize=3*((ipe(l)-ipb(l)+1)/4)*plp(l-1)*plt(l-1)
+	!call copy_cuda2host(tempr,hosttempr,isize)
+	!call copy_cuda2host(tempi,hosttempi,isize)
+!!$acc kernels present(tempr,tempi) private(ucar)
+!!$acc region present(tempr,tempi)
           do ip=ipb(L),ipe(L)
           ioo=(iL(ip)-ipb(L-1))*PL(L-1)          ! offset index for L-1 level parent patch (large patch)
 	  ill=ind(ip)
            do  ii=1,PLp(L-1)                          ! pattern length
             do  i=1,PLt(L-1)                          ! pattern lengt
-          Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=cmplx(hosttempr(:,ill,ii,i),hosttempi(:,ill,ii,i),wp)
+          !Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=cmplx(hosttempr(:,ill,ii,i),hosttempi(:,ill,ii,i),wp)
+          Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=cmplx(tempr(:,ill,ii,i),tempi(:,ill,ii,i),wp)
+          !Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=tempr(:,ill,ii,i)
           enddo
           enddo
           enddo
+!!$acc end kernels 
+!!$acc end region
 
 
 	return
@@ -440,3 +480,175 @@ integer ind(1000000)
 !$acc end data 
 	return
 	end
+
+end module iterative_modules
+
+
+!!!! jump
+
+
+SUBROUTINE iterative_interp(icol)
+! fait interpol iterative
+!computes refl pattern in refl coord system on its fine grid
+
+USE config_obs
+use iterative_modules
+!use device_alloc_mem
+
+IMPLICIT NONE
+integer, intent(out) :: icol
+integer :: ip,icolt,io,ioo,ii,i,L
+integer ::i2,i1,mP 
+type(vect3),dimension(2,PLp(0),PLt(0)) :: I_grid_rhat
+complex(wp) :: Expjk
+real(wp) :: scalC,scalF
+complex(wp), dimension(3,PLp(0),PLt(0)) :: E_C   !E field vector values on coarse grids at successive levels
+real(wp), dimension(:,:), allocatable  :: e_f_1r,e_f_temp
+real(wp), dimension(:,:), allocatable  :: e_f_1i
+real(wp),  dimension(:,:), allocatable  :: tempr,tempi
+real(wp),  dimension(:,:), allocatable  :: hosttempr,hosttempi
+
+
+integer isize
+
+real(wp) :: dth,th,dph,ph
+REAL(wp),DIMENSION(:,:,:,:,:), allocatable  :: I_grid_rhat1
+REAL(wp),DIMENSION(:,:,:), allocatable  :: cen_pat_ccar_ip1
+real(WP) :: T0,T1,T2,T3,t4,t5,t6,t7
+real(WP) :: dt10,dt21,dt32,dt43,dt54,dt65,dt76
+real(WP) :: ddt,ddt10
+real(WP) :: dtl(5,20)
+
+     ALLOCATE(cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3))
+     ALLOCATE(I_grid_rhat1(3,0:nl,2,PLp(0),PLt(0)))
+
+!      icol=1 
+!      I_grid_rhat=vect3(0._wp,0._wp,0._wp)
+!      I_grid_rhat1=0._wp
+
+!!$acc kernels 
+!      do ii=1,PLp(NL)
+!       do i=1,PLt(NL)
+!        I_grid_rhat1(1,icol,ii,i)=C_grid_rhat(ii,i)%xx
+!        I_grid_rhat1(2,icol,ii,i)=C_grid_rhat(ii,i)%yy
+!        I_grid_rhat1(3,icol,ii,i)=C_grid_rhat(ii,i)%zz
+!       end do
+!      end do
+!!$acc end kernels
+
+
+! allocating maximal size for temp array
+
+	  !isize=140000000/2
+	  !isize=100000000/2
+	  isize=30000000/2
+	  !isize=1000000/2
+CALL CPU_TIME(T0)
+          ALLOCATE(tempr(3,isize))
+          ALLOCATE(tempi(3,isize))
+          !ALLOCATE(hosttempr(3,isize))
+          !ALLOCATE(hosttempi(3,isize))
+          ALLOCATE(e_f_1r(3,isize))
+          ALLOCATE(e_f_1i(3,isize))
+          ALLOCATE(e_f_temp(3,isize))
+
+	icol=1
+CALL CPU_TIME(T1)
+	print*,' time for allocation:',t1-t0
+CALL CPU_TIME(T0)
+!$acc data create(tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
+          call gen_coeff(I_grid_rhat1,cen_pat_ccar_ip1)
+CALL CPU_TIME(T1)
+	print*,' time for gen_coeff:',t1-t0
+CALL CPU_TIME(T0)
+	call iterative_0_phase(nl,icol,tempr,tempi)
+CALL CPU_TIME(T1)
+	print*,' time for phase_0:',t1-t0
+
+!	print*,' here is in iter....'
+!!$acc data create(tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
+      do 20 L=NL,1,(-1)                        ! for all Levels
+       PRINT *,'L=',L
+       icolt=3-icol 
+
+       do i=1,(PL(L-1)*(ipe(L-1)-ipb(L-1)+1))  ! Initialize patterns for level L-1
+         Ucar(:,icolt,i)=0      
+       end do
+
+       !grid of directions at level (L-1)
+!       dth=Ang/(PLt(L-1)-1-2*NP)              ! theta increment at level L-1
+!       dph=Ang_phi/(PLp(L-1)-1-2*NP)              ! phi increment at level L-1
+!       do 7 ii=1,PLp(L-1)
+!        ph=(ii-1-NP)*dph+Phi_offset
+!       do 8 i=1,PLt(L-1)
+!        th=(i-1-NP)*dth                 ! Observation angle
+!        I_grid_rhat(icolt,ii,i)=coor_car_de(coord_spher(1._wp,th,ph))
+!    8  continue              
+!    7  continue
+!!!$acc kernels present(I_grid_rhat1,cen_pat_ccar_ip1)
+!!$acc kernels 
+!       do  ii=1,PLp(L-1)
+!       do  i=1,PLt(L-1)
+!        I_grid_rhat1(1,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%xx
+!        I_grid_rhat1(2,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%yy
+!        I_grid_rhat1(3,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%zz
+!	enddo
+!	enddo
+!          do ip=ipb(L),ipe(L)
+!          cen_pat_ccar_ip1(1,ip)=cen_pat_ccar_ip(ip)%xx
+!          cen_pat_ccar_ip1(2,ip)=cen_pat_ccar_ip(ip)%yy
+!          cen_pat_ccar_ip1(3,ip)=cen_pat_ccar_ip(ip)%zz
+!	  enddo
+!!$acc end kernels
+
+CALL CPU_TIME(T1)
+!!$acc update  device (tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
+	call iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,tempr,tempi)
+CALL CPU_TIME(T2)
+!!-----------------------------------------------------------------------------------------------------
+!$acc host_data use_device(tempr,tempi,e_f_1r,e_f_1i,e_f_temp)
+        !call iterative_4_phase_host_rt(p,p1,cc, 1, ipe(l) - ipb(l) + 1,plp(l),plt(l),plp(l-1),plt(l-1),e_f_1r,e_f_temp,tempr,16,3)
+        !call iterative_4_phase_host_rt(p,p1,cc, 1, ipe(l) - ipb(l) + 1,plp(l),plt(l),plp(l-1),plt(l-1),e_f_1i,e_f_temp,tempi,16,3)
+        call  iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
+        !call iterative_4_phase(l,e_f_1r,e_f_1i,tempr,tempi)
+!!-----------------------------------------------------------------------------------------------------
+!$acc end host_data
+CALL CPU_TIME(T5)
+	call iterative_5_phase(l,icolt,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi,ddt)
+!!$acc update self(tempr,tempi)
+CALL CPU_TIME(T6)
+
+	!e_f_1r=0
+	!e_f_1i=0
+
+        icol=icolt 
+	dt21=dt21+t2-t1
+	dt54=dt54+t5-t2
+	dt65=dt65+t6-t5
+	dtl(1,l)=t2-t1
+	dtl(2,l)=t5-t2
+	dtl(3,l)=t6-t5
+
+   20 continue          !levels
+!!$acc update host(tempr,tempi)
+!!$acc update self(tempr)
+!!$acc update self(tempi)
+!!$acc end data
+	l=1
+	!call iterative_6_phase(l,icolt,tempr,tempi,hosttempr,hosttempi)
+!!$acc data delete(e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
+	call iterative_6_phase(l,icolt,tempr,tempi)
+!$acc end data
+print*,' in subroutine phase1 =',dt21
+print*,' in subroutine phase4 =',dt54
+print*,' in subroutine phase5 =',dt65
+print*,'       phases  phase1  phase2   phase3'
+print*,'  L     '
+	do l=nl,1,-1
+print 111,l,(dtl(ii,l),ii=1,3)      
+111	format(' ',i3,4x,5(f5.2,3x))
+	enddo
+   
+END SUBROUTINE iterative_interp
+
+

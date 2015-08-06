@@ -1,0 +1,83 @@
+# Makefile created by mkmf $Id: mkmf,v 18.0 2010/03/02 23:26:08 fms Exp $ 
+FC=pgfortran
+#FFLAGS= -Mcuda -acc -Minfo=accel -fast -i8 -mcmodel=medium #-Mcuda=nordc -ta=tesla:nordc
+#FFLAGS= -O3 -Mcuda=cuda6.0 -acc -Minfo=accel  -i8 -mcmodel=medium #-Mcuda=nordc -ta=tesla:nordc
+FFLAGS=  -fast -Mcuda=cuda6.0 -acc -Minfo=accel  -i8 -Mlarge_arrays -mcmodel=medium –Mprof=line #-Mcuda=nordc -ta=tesla:nordc
+FFLAGS1=  -fast -Mcuda=cuda6.0 -acc -Minfo=accel  -i8 -Mlarge_arrays -mcmodel=medium –Mprof=line  #-Mcuda=nordc -ta=tesla:nordc
+#LDFLAGS= -Mcuda --gpu-name sm_13 -acc -Minfo=accel -fast -i8 -mcmodel=medium #!-Mcuda=nordc -ta=tesla:nordc
+#LDFLAGS= -Mcuda -acc -Minfo=accel -fast -i8 -mcmodel=medium #!-Mcuda=nordc -ta=tesla:nordc
+LDFLAGS= -fast -Mcuda=cuda6.0 -acc -Minfo=accel -i8 -Mlarge_arrays -mcmodel=medium –Mprof=line  #!-Mcuda=nordc -ta=tesla:nordc
+
+
+.DEFAULT:
+	-echo $@ does not exist.
+all: a.out
+fastunrefl_PTD.o: ./fastunrefl_PTD.f95 mod_integr_Abram.o mod_source.o mod_config_obs.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./fastunrefl_PTD.f95
+mod_Huygens_source.o: ./mod_Huygens_source.f95 mod_ant_refl.o mod_type_point.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_Huygens_source.f95
+mod_ant_refl.o: ./mod_ant_refl.f95 mod_type_repere.o mod_frequence.o mod_type_point.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_ant_refl.f95
+mod_config_obs.o: ./mod_config_obs.f95 mod_type_point.o mod_interpol.o mod_config_patches.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_config_obs.f95
+mod_config_patches.o: ./mod_config_patches.f95 mod_ant_refl.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_config_patches.f95
+mod_constantes.o: ./mod_constantes.f95
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_constantes.f95
+mod_data_interpol.o: ./mod_data_interpol.f95 mod_constantes.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_data_interpol.f95
+#mod_device_alloc.o: ./mod_device_alloc.f95
+#	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_device_alloc.f95
+mod_frequence.o: ./mod_frequence.f95 mod_constantes.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_frequence.f95
+mod_gauss_source.o: ./mod_gauss_source.f95 mod_ant_refl.o mod_type_point.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_gauss_source.f95
+mod_horn_source.o: ./mod_horn_source.f95 mod_ant_refl.o mod_frequence.o mod_type_point.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_horn_source.f95
+mod_integr_Abram.o: ./mod_integr_Abram.f95 mod_constantes.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_integr_Abram.f95
+mod_interpol.o: ./mod_interpol.f95 mod_data_interpol.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_interpol.f95
+mod_source.o: ./mod_source.f95 mod_horn_source.o mod_gauss_source.o mod_Huygens_source.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_source.f95
+mod_type_point.o: ./mod_type_point.f95 mod_type_repere.o mod_constantes.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_type_point.f95
+mod_type_repere.o: ./mod_type_repere.f95 mod_vec3.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_type_repere.f95
+mod_vec3.o: ./mod_vec3.f95 mod_constantes.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./mod_vec3.f95
+sub_calc_integrand.o: ./sub_calc_integrand.f95 mod_config_obs.o mod_type_point.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_calc_integrand.f95
+sub_edge_parabole.o: ./sub_edge_parabole.f95 mod_type_point.o mod_ant_refl.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_edge_parabole.f95
+sub_integr_edge_un_patch.o: ./sub_integr_edge_un_patch.f95 mod_integr_Abram.o mod_config_obs.o mod_source.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_integr_edge_un_patch.f95
+sub_integr_un_patch.o: ./sub_integr_un_patch.f95 mod_integr_Abram.o mod_config_obs.o
+	$(FC) $(FFLAGS1) $(OTHERFLAGS) -c	./sub_integr_un_patch.f95
+sub_integr_un_patch_prep.o: ./sub_integr_un_patch_prep.f95 mod_integr_Abram.o mod_config_obs.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_integr_un_patch_prep.f95
+#sub_iterative_interp.o: ./sub_iterative_interp.f95 mod_config_obs.o mod_device_alloc.o
+sub_iterative_interp.o: ./sub_iterative_interp.f95 mod_config_obs.o 
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_iterative_interp.f95
+sub_origin_translation.o: ./sub_origin_translation.f95 mod_config_obs.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_origin_translation.f95
+sub_parabole.o: ./sub_parabole.f95 mod_type_point.o mod_ant_refl.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_parabole.f95
+sub_prep_integrand.o: ./sub_prep_integrand.f95 mod_integr_Abram.o mod_config_obs.o mod_source.o mod_vec3.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_prep_integrand.f95
+sub_single_interp_equal.o: ./sub_single_interp_equal.f95 mod_interpol.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_single_interp_equal.f95
+sub_sprim3D_Huygens.o: ./sub_sprim3D_Huygens.f95 mod_source.o mod_config_obs.o mod_interpol.o
+	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_sprim3D_Huygens.f95
+SRC = ./sub_parabole.f95 ./fastunrefl_PTD.f95 ./mod_config_patches.f95 ./mod_horn_source.f95 ./mod_type_repere.f95 ./mod_Huygens_source.f95 ./mod_interpol.f95 ./mod_frequence.f95 ./mod_source.f95 ./sub_single_interp_equal.f95 ./sub_origin_translation.f95 ./mod_integr_Abram.f95 ./mod_ant_refl.f95 ./sub_integr_un_patch_prep.f95 ./mod_type_point.f95 ./sub_sprim3D_Huygens.f95 ./sub_edge_parabole.f95 ./mod_data_interpol.f95 ./sub_iterative_interp.f95 ./sub_calc_integrand.f95 ./sub_prep_integrand.f95 ./sub_integr_edge_un_patch.f95 ./mod_config_obs.f95 ./mod_gauss_source.f95 ./mod_vec3.f95 ./sub_integr_un_patch.f95 ./mod_constantes.f95
+OBJ = sub_parabole.o fastunrefl_PTD.o mod_config_patches.o mod_horn_source.o mod_type_repere.o mod_Huygens_source.o mod_interpol.o mod_frequence.o mod_source.o sub_single_interp_equal.o sub_origin_translation.o mod_integr_Abram.o mod_ant_refl.o sub_integr_un_patch_prep.o mod_type_point.o sub_sprim3D_Huygens.o sub_edge_parabole.o mod_data_interpol.o sub_iterative_interp.o sub_calc_integrand.o sub_prep_integrand.o sub_integr_edge_un_patch.o mod_config_obs.o mod_gauss_source.o mod_vec3.o sub_integr_un_patch.o mod_constantes.o
+clean: neat
+	-rm -f .a.out.cppdefs $(OBJ) a_acc.out
+neat:
+	-rm -f $(TMPFILES)
+TAGS: $(SRC)
+	etags $(SRC)
+tags: $(SRC)
+	ctags $(SRC)
+a.out: $(OBJ) 
+	$(FC) $(OBJ) -o a_acc.out  $(LDFLAGS) -acc -L. -lext_lib #-pgc++libs

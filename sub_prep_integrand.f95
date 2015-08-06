@@ -24,7 +24,8 @@ REAL(wp),DIMENSION(3,3) :: matrice
 
 do i_wi=1,n_wi
     var=vari(:,i_wi)
-    CALL parabole(coord_integr,norm_sort,omega,var)
+	!print*,' in aaaa var=',var
+    CALL parabole(coord_integr,norm_sort,omega,var,n)
     point_surface_iwi = point_complet_decart(repere_surface,coord_integr,repere_source,repere_obs2)
     point_surface(i_wi) = point_surface_iwi
 
