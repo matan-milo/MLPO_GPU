@@ -2,8 +2,8 @@
 FC=gfortran
 #FFLAGS=-i8 -mcmodel=medium -C
 #LDFLAGS=-i8 -mcmodel=medium -C
-FFLAGS=-m64 -mcmodel=medium -ffree-line-length-none -I/home/matan/projects/cfortran/UnitTestUtils/
-LDFLAGS=-mcmodel=medium -m64 -L/home/matan/projects/cfortran/UnitTestUtils -lUnitTestWrappers
+FFLAGS=-m64 -mcmodel=medium -ffree-line-length-none -Iunit_test_utils
+LDFLAGS=-mcmodel=medium -m64 -Lunit_test_utils -lUnitTestWrappers
 
 
 .DEFAULT:
@@ -65,8 +65,9 @@ sub_sprim3D_Huygens.o: ./sub_sprim3D_Huygens.f95 mod_source.o mod_config_obs.o m
 	$(FC) $(FFLAGS) $(OTHERFLAGS) -c	./sub_sprim3D_Huygens.f95
 SRC = ./sub_parabole.f95 ./mod_config_patches.f95 ./mod_integr_Abram.f95 ./fastunrefl_PTD.f95 ./sub_sprim3D_Huygens.f95 ./mod_config_obs.f95 ./mod_horn_source.f95 ./mod_vec3.f95 ./sub_integr_un_patch.f95 ./sub_calc_integrand.f95 ./mod_gauss_source.f95 ./mod_data_interpol.f95 ./sub_integr_edge_un_patch.f95 ./mod_Huygens_source.f95 ./sub_iterative_interp.f95 ./sub_integr_un_patch_prep.f95 ./sub_single_interp_equal.f95 ./sub_prep_integrand.f95 ./sub_edge_parabole.f95 ./mod_type_point.f95 ./mod_interpol.f95 ./sub_origin_translation.f95 ./mod_ant_refl.f95 ./mod_source.f95 ./mod_frequence.f95 ./mod_type_repere.f95 ./mod_constantes.f95
 OBJ = sub_parabole.o mod_config_patches.o mod_integr_Abram.o fastunrefl_PTD.o sub_sprim3D_Huygens.o mod_config_obs.o mod_horn_source.o mod_vec3.o sub_integr_un_patch.o sub_calc_integrand.o mod_gauss_source.o mod_data_interpol.o sub_integr_edge_un_patch.o mod_Huygens_source.o sub_iterative_interp.o sub_integr_un_patch_prep.o sub_single_interp_equal.o sub_prep_integrand.o sub_edge_parabole.o mod_type_point.o mod_interpol.o sub_origin_translation.o mod_ant_refl.o mod_source.o mod_frequence.o mod_type_repere.o mod_constantes.o
+MODS = *.mod
 clean: neat
-	-rm -f .a.out.cppdefs $(OBJ) a_ser.out
+	-rm -f .a.out.cppdefs $(OBJ) $(MODS) a_ser.out
 neat:
 	-rm -f $(TMPFILES)
 TAGS: $(SRC)

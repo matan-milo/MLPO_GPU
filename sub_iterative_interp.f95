@@ -276,6 +276,10 @@ end
 
 
 
+! ----------------------------------------------------------------------------------------------------------------------------
+! demonstration of the unit-testing utillities library:
+! ----------------------------------------------------------------------------------------------------------------------------
+
 subroutine test_array_storage(e_f_1r, levelIndex)
 use UnitTestUtilsDecl
     IMPLICIT NONE
@@ -285,22 +289,41 @@ use UnitTestUtilsDecl
     integer, dimension(:), allocatable :: dims
     integer :: elementSize, levelIndex, allocStat
 
+    ! we prepare the file path:
     write (fileName, "(A6,I1,A4,A1)"), "e_f_1r", levelIndex, ".arr",char(0)
     path = fileName//char(0)
+    
+    ! for test purposes only, to be compared with what we load from storage later: 
     print *, "dimensions of e_f_1r: ", shape(e_f_1r)
+    
+    ! store the array at the path given above:
     call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), path)
+    
+    ! a program using this library will usualy first need to know the dimensions of the array to be read from storage:
     call Queryarray(elementSize, dims, path)
+    
+    ! it would then allocate local storage, as unfortunately FORTRAN 95 offers no simple
     ALLOCATE(e_f_2r(dims(1), dims(2), dims(3), dims(4)), STAT=allocStat)
+
+    ! for debug only:
     print *, "allocating with shape: ", dims, " return code: ", allocStat
+    
+    ! read the array from storage 
     call LoadArray(e_f_2r, dims, size(dims), path)
+    
+    ! path for debug duplicate, see below:
     write (fileName, "(A6,I1,A4,A1)"), "e_f_2r", levelIndex, ".arr",char(0)
     path = fileName//char(0)
+    
+    ! testing only - comparison of the source array with its copy loaded from storage:
     print *, "dimensions of e_f_1r: ", shape(e_f_2r)
-    if((sum(abs(e_f_1r-e_f_2r)).ne.0).and.(sum(abs(abs(e_f_1r)-abs(e_f_2r))).ne.0)) then
+    if(sum(abs(e_f_1r-e_f_2r)).ne.0) then
         print *, "ERROR: arrays not equal"
     else
         print *, "SUCCESS"
     endif
+    ! more testing, this is not necessary in realtime. we write what we loaded,
+    ! in order to compare using file diff.  
     call SaveArray(e_f_1r, shape(e_f_2r), size(shape(e_f_2r)), path)
 
 end subroutine
