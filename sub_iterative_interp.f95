@@ -360,7 +360,23 @@ USE UnitTestUtilsDecl
     integer ipb1(10000)
     integer ipe1(10000),lll
 
-    call test_array_storage(e_f_1r, L)
+    character(len=128) :: fileName, val
+
+    !call test_array_storage(e_f_1r, L)
+    
+    if( get_cmd_arg_pos("--save_inputs", val).ne.(-1)) then
+        write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
+        call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), fileName)
+        
+        write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1i", L, ".arr",char(0)
+        call SaveArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), fileName)
+
+        write (fileName, "(A17,I1,A4,A1)"), "data/I_grid_rhat1", L, ".arr",char(0)
+        call SaveArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), fileName)
+
+        write (fileName, "(A21,I1,A4,A1)"), "data/cen_pat_ccar_ip1", L, ".arr",char(0)
+        call SaveArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), fileName)
+    end if
 
     ill1=1
     ill2=(ipe(l)-ipb(l)+1)/4
@@ -437,6 +453,14 @@ USE UnitTestUtilsDecl
 
     CALL CPU_TIME(T1)
     dt10=t1-t0
+
+    if( get_cmd_arg_pos("--save_outputs", val).ne.(-1)) then
+        write (fileName, "(A10,I1,A4,A1)"), "data/tempr", L, ".arr",char(0)
+        call SaveArray(tempr, shape(tempr), size(shape(tempr)), fileName)
+        
+        write (fileName, "(A10,I1,A4,A1)"), "data/tempi", L, ".arr",char(0)
+        call SaveArray(tempi, shape(tempi), size(shape(tempi)), fileName)
+    end if
 
     return
 

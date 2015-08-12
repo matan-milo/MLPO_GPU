@@ -34,6 +34,7 @@ integer :: N3phi,N3the,PL3p,PL3t
 type(vect3),dimension(:,:),allocatable :: grid3_rhat
 integer :: Nsubdiv23_phi,Nsubdiv23_theta
 
+character(len=128), dimension(:), allocatable :: cmdArgs
 
 INTERFACE def_config_obs
  MODULE PROCEDURE def_config_obs
@@ -63,7 +64,59 @@ INTERFACE grid_length
  MODULE PROCEDURE grid_length
 END INTERFACE
 
+INTERFACE read_cmd_line
+ MODULE PROCEDURE read_cmd_line
+END INTERFACE
+
+INTERFACE get_cmd_arg_pos
+    !integer function get_cmd_arg_pos(arg, val)
+    !    IMPLICIT NONE
+    !    character arg*(*)
+    !    character val*(*)
+    !end function
+    MODULE PROCEDURE get_cmd_arg_pos
+END INTERFACE
+
 CONTAINS
+
+SUBROUTINE read_cmd_line
+IMPLICIT NONE    
+    integer :: i
+    character(128) :: literal
+
+    allocate(cmdArgs(iargc()))
+    do i=1, iargc()
+        call getArg(i, cmdArgs(i))
+        print *, "read literal ", i, " : ", trim(cmdArgs(i))
+        if(cmdArgs(i) .eq. '2222') then
+            print *, "literal ", i, " matches!"
+        end if
+    end do   
+    
+END SUBROUTINE read_cmd_line
+
+integer FUNCTION get_cmd_arg_pos(arg, val)
+IMPLICIT NONE    
+    character arg*(*)
+    character val*(*)
+    integer :: i, rc
+
+    rc = -1
+    do i=1, iargc()
+        call getArg(i, cmdArgs(i))
+        !print *, "read literal ", i, " : ", trim(cmdArgs(i))
+        if(cmdArgs(i) .eq. arg) then
+            rc = i
+            if(size(cmdArgs).gt.(i)) then
+                val = cmdArgs(i+1)
+            else 
+                !val = ' '
+            end if
+        end if
+    end do   
+
+    get_cmd_arg_pos = rc
+END FUNCTION
 
 !************************************************
 SUBROUTINE def_config_obs
