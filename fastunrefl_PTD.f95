@@ -39,15 +39,10 @@ character(len=128) :: val
 CALL CPU_TIME(T0)
 
 CALL read_cmd_line
-if( get_cmd_arg_pos('--save_inputs', val).ne.(-1)) then
-    print *, "running in input save mode"
-else if( get_cmd_arg_pos('--save_outputs', val).ne.(-1)) then
-    print *, "running in output save mode"
-else if( get_cmd_arg_pos('--ref_comp', val).ne.(-1)) then
-    print *, "running in compare save mode"
-else 
-    print *, "running in real mode"
-end if
+if( is_cmd_arg_present('--save_inputs')) print *, "running in input save mode"
+if( is_cmd_arg_present('--save_outputs')) print *, "running in output save mode"
+if( is_cmd_arg_present('--ref_comp')) print *, "running in compare save mode"
+!STOP
 
 OPEN(12,file='input_data',status='UNKNOWN')
   CALL read_frequence              !reads frequency, scale_f, and computes related values

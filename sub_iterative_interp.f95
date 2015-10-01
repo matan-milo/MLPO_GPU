@@ -282,20 +282,47 @@ end
 
 subroutine test_array_storage(e_f_1r, levelIndex)
 use UnitTestUtilsDecl
-    IMPLICIT NONE
+use config_obs
+
+!interface CmpArray
+!function CmpArray(lhs, rhs, lDims, rDims, nlDims, nrDims) result(rcmp)
+!    IMPLICIT NONE
+!    integer :: rcmp
+!    integer :: nlDims
+!    integer :: nrDims
+!    integer :: lDims(nlDims)
+!    integer :: rDims(nrDims)
+!    real*8 :: lhs(product(lDims))
+!    real*8 :: rhs(product(rDims))
+!end function
+!end interface
+    !IMPLICIT NONE
     character(len = 128) :: fileName, path
     real*8, dimension(:,:,:,:) :: e_f_1r
     real*8, dimension(:,:,:,:), allocatable :: e_f_2r
+    real*8, dimension(:,:,:,:), allocatable :: e_f_3r
+    real*8 :: tolerance
     integer, dimension(:), allocatable :: dims
-    integer :: elementSize, levelIndex, allocStat
+    integer :: elementSize, levelIndex, allocStat, rc
+    integer*8 :: devArr
+    integer :: shape1(4), i, jj, k, l, diffCount, itrCount
+    integer :: CmpArray
 
     ! we prepare the file path:
-    write (fileName, "(A6,I1,A4,A1)"), "e_f_1r", levelIndex, ".arr",char(0)
+    write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", levelIndex, ".arr",char(0)
     path = fileName//char(0)
     
     ! for test purposes only, to be compared with what we load from storage later: 
     print *, "dimensions of e_f_1r: ", shape(e_f_1r)
     
+    devArr = 0
+    devArr = AddDeviceArray(shape(e_f_1r), size(shape(e_f_1r)))
+    print *, 'received device array pointer: ', devArr   
+   
+    print *, 'SetDeviceArray() called for src: ', loc(e_f_1r) 
+    rc = SetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), devArr)    
+    print *, 'SetDeviceArray() returned: ', rc
+
     ! store the array at the path given above:
     call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), path)
     
@@ -307,24 +334,78 @@ use UnitTestUtilsDecl
 
     ! for debug only:
     print *, "allocating with shape: ", dims, " return code: ", allocStat
+    ALLOCATE(e_f_3r(dims(1), dims(2), dims(3), dims(4)), STAT=allocStat)
+    
+    ! for debug only:
+    print *, "allocating with shape: ", dims, " return code: ", allocStat
+
+    print *, 'GetDeviceArray() called for dst: ', loc(e_f_3r) 
+    rc = GetDeviceArray(e_f_3r, shape(e_f_3r), size(shape(e_f_3r)), devArr)
+    print *, 'GetDeviceArray() returned: ', rc
     
     ! read the array from storage 
     call LoadArray(e_f_2r, dims, size(dims), path)
     
+    if( is_cmd_arg_present("--insert_error")) e_f_2r(2, 12, 11, 3) = e_f_2r(2, 12, 11, 3) - 0.001
+
     ! path for debug duplicate, see below:
-    write (fileName, "(A6,I1,A4,A1)"), "e_f_2r", levelIndex, ".arr",char(0)
+    write (fileName, "(A11,I1,A4,A1)"), "data/e_f_2r", levelIndex, ".arr",char(0)
     path = fileName//char(0)
     
     ! testing only - comparison of the source array with its copy loaded from storage:
     print *, "dimensions of e_f_1r: ", shape(e_f_2r)
-    if(sum(abs(e_f_1r-e_f_2r)).ne.0) then
-        print *, "ERROR: arrays not equal"
+    if(sum(abs(e_f_1r-e_f_3r)).ne.0) then
+        print *, "ERROR: arrays not equal. diff is: ", sum(abs(e_f_1r-e_f_2r))
     else
         print *, "SUCCESS"
     endif
+
+    shape1 = shape(e_f_1r)
+    !li = shape(e_f_1r)(4)
+    !lj = shape(e_f_1r)(3)
+    !lk = shape(e_f_1r)(2)
+    !ll = shape(e_f_1r)(1)
+    diffCount = 0
+    itrCount = 0
+    zeroCount = 0  
+    zeroCountInc = 0
+    do i=1,shape1(4)
+        do jj=1,shape1(3)
+            do k=1, shape1(2)
+                do l=1, shape1(1)
+                    itrCount = itrCount + 1
+                    if( e_f_1r(l, k, jj, i).eq.0) zeroCount = zeroCount + zeroCountInc
+                    if((e_f_1r(l, k, jj, i) - e_f_3r(l, k, jj, i)).ne.0) then 
+                        diffCount = diffCount + 1
+                        zeroCountInc = 1
+                        if(diffCount.lt.100) then
+                            print *, "difference ", diffCount, " at element ", itrCount, " (",l,k,jj,i,") : ", e_f_1r(l, k, jj, i), "/", e_f_3r(l, k, jj, i)
+                        end if
+                    end if
+                    if(mod(itrCount, 1000).eq.1) e_f_3r(l, k, jj, i) = e_f_1r(l, k, jj, i)*1.0001
+                end do
+            end do
+        end do         
+    end do
+    print *, "ERRORS FOUND: ", diffCount, "/", zeroCount, "/", product(shape1)
+
+    print *, 'current tolerance: ', GetTolerance()
+    tolerance = 0.00001
+    call SetTolerance(tolerance)
+
+    rc = CmpArray(e_f_1r, e_f_3r, shape(e_f_1r), shape(e_f_3r), size(shape(e_f_1r)), size(shape(e_f_3r)))
+    print *, 'current tolerance: ', GetTolerance()
+    print *, 'diff count: ', GetDiffCount()
+    print *, 'first diff: ', GetFirstDiff() 
+    print *, 'CmpArray returned: ', rc
     ! more testing, this is not necessary in realtime. we write what we loaded,
     ! in order to compare using file diff.  
-    call SaveArray(e_f_1r, shape(e_f_2r), size(shape(e_f_2r)), path)
+    call SaveArray(e_f_2r, shape(e_f_2r), size(shape(e_f_2r)), path)
+
+    if(devArr.ne.0) then
+        call RemoveDeviceArray(devArr)
+        print *, 'devArr deallocated'
+    end if
 
 end subroutine
 
@@ -361,10 +442,13 @@ USE UnitTestUtilsDecl
     integer ipe1(10000),lll
 
     character(len=128) :: fileName, val
+    integer elementSize
+    integer, dimension(:), allocatable :: dims
 
     !call test_array_storage(e_f_1r, L)
-    
-    if( get_cmd_arg_pos("--save_inputs", val).ne.(-1)) then
+   
+    ! in this mode we save all inputs necessary for a stand-alone unit tester:     
+    if( is_cmd_arg_present("save_inputs")) then
         write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
         call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), fileName)
         
@@ -376,6 +460,12 @@ USE UnitTestUtilsDecl
 
         write (fileName, "(A21,I1,A4,A1)"), "data/cen_pat_ccar_ip1", L, ".arr",char(0)
         call SaveArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), fileName)
+    end if
+
+    if(is_cmd_arg_present("--test_inputs")) then
+        write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
+        call QueryArray(elementSize, dims, fileName)
+        !print *, "input matix read from ", trim(fileName), " with dimensions: ", dims
     end if
 
     ill1=1
@@ -454,7 +544,9 @@ USE UnitTestUtilsDecl
     CALL CPU_TIME(T1)
     dt10=t1-t0
 
-    if( get_cmd_arg_pos("--save_outputs", val).ne.(-1)) then
+    ! in this mode we save all outputs necessary for comparison to the results of a stand-alone 
+    ! unit-tester:
+    if( is_cmd_arg_present("save_outputs")) then
         write (fileName, "(A10,I1,A4,A1)"), "data/tempr", L, ".arr",char(0)
         call SaveArray(tempr, shape(tempr), size(shape(tempr)), fileName)
         

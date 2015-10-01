@@ -45,6 +45,11 @@ real(wp) :: RE_theC,RE_phiC,ie_thec,ie_phic
 real(wp) ::    r_deph_transl, i_deph_transl
 COMPLEX(wp),dimension(:,:,:,:),allocatable :: Uc
 
+character(len=128) :: fileName, val
+integer, dimension(:), allocatable :: dims
+integer :: n_wi_out(2)
+real*8 k0_out(2)
+
 
       ALLOCATE(vari(n,n_wi))
       ALLOCATE(point_surface(n_wi))
@@ -108,6 +113,73 @@ CALL CPU_TIME(T0)
 
 CALL CPU_TIME(T1)
 
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!IN:
+! integer :: ipb(L)
+! integer :: ipe(L)
+! integer :: plp(L)
+! integer :: plt(L)
+! integer :: n_wi(1)
+! real_integrand_prep_J_ip
+! real(wp) :: C_grid_rhat1
+! imag_integrand_prep_J_ip
+! M12_surf_sph_obs
+! rprime_iwi1
+! wi
+! M12_sph_obs_obs
+
+!OUT
+! Uc
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+    ! in this mode we save all inputs necessary for a stand-alone unit tester:
+    if( is_cmd_arg_present("--save_inputs")) then
+        n_wi_out(1) = n_wi
+        k0_out = k0;       
+
+        !call SetTextMode(0)
+
+        write (fileName, "(A8,I1,A4,A1)"), "data/ipb", NL, ".arr",char(0)
+        call SaveArrayInt(ipb, shape(ipb), size(shape(ipb)), fileName)
+
+        write (fileName, "(A8,I1,A4,A1)"), "data/ipe", NL, ".arr",char(0)
+        call SaveArrayInt(ipe, shape(ipe), size(shape(ipe)), fileName)
+
+        write (fileName, "(A8,I1,A4,A1)"), "data/plp", NL, ".arr",char(0)
+        call SaveArrayInt(plp, shape(plp), size(shape(plp)), fileName)
+
+        write (fileName, "(A8,I1,A4,A1)"), "data/plt", NL, ".arr",char(0)
+        call SaveArrayInt(plt, shape(plt), size(shape(plt)), fileName)
+
+        write (fileName, "(A9,I1,A4,A1)"), "data/n_wi", NL, ".arr",char(0)
+        call SaveArrayInt(n_wi, shape(n_wi_out), size(shape(n_wi_out)), fileName)
+
+        write (fileName, "(A29,I1,A4,A1)"), "data/real_integrand_prep_J_ip", NL, ".arr",char(0)
+        call SaveArray(real_integrand_prep_J_ip, shape(real_integrand_prep_J_ip), size(shape(real_integrand_prep_J_ip)), fileName)
+
+        write (fileName, "(A29,I1,A4,A1)"), "data/imag_integrand_prep_J_ip", NL, ".arr",char(0)
+        call SaveArray(imag_integrand_prep_J_ip, shape(imag_integrand_prep_J_ip), size(shape(imag_integrand_prep_J_ip)), fileName)
+
+        write (fileName, "(A17,I1,A4,A1)"), "data/C_grid_rhat1", NL, ".arr",char(0)
+        call SaveArray(C_grid_rhat1, shape(C_grid_rhat1), size(shape(C_grid_rhat1)), fileName)
+
+        write (fileName, "(A21,I1,A4,A1)"), "data/M12_surf_sph_obs", NL, ".arr",char(0)
+        call SaveArray(M12_surf_sph_obs, shape(M12_surf_sph_obs), size(shape(M12_surf_sph_obs)), fileName)
+
+        write (fileName, "(A20,I1,A4,A1)"), "data/M12_sph_obs_obs", NL, ".arr",char(0)
+        call SaveArray(M12_sph_obs_obs, shape(M12_sph_obs_obs), size(shape(M12_sph_obs_obs)), fileName)
+
+        write (fileName, "(A16,I1,A4,A1)"), "data/rprime_iwi1", NL, ".arr",char(0)
+        call SaveArray(rprime_iwi1, shape(rprime_iwi1), size(shape(rprime_iwi1)), fileName)
+
+        write (fileName, "(A7,I1,A4,A1)"), "data/wi", NL, ".arr",char(0)
+        call SaveArray(wi, shape(wi), size(shape(wi)), fileName)
+
+        write (fileName, "(A7,I1,A4,A1)"), "data/k0", NL, ".arr",char(0)
+        call SaveArray(k0_out, shape(k0_out), size(shape(k0_out)), fileName)
+    end if
+
 !!$acc kernels loop  independent collapse(3) gang worker(16) 
 !!$acc kernels loop  collapse (2) gang  
 !!$acc kernels loop   gang  
@@ -152,6 +224,12 @@ CALL CPU_TIME(T1)
    Iu2=M12_surf_sph_obs(i_phiC,i_theC,2,1)*Itmp1 + M12_surf_sph_obs(i_phiC,i_theC,2,2)*Itmp2 + M12_surf_sph_obs(i_phiC,i_theC,2,3)*Itmp3
    Ru3=M12_surf_sph_obs(i_phiC,i_theC,3,1)*Rtmp1 + M12_surf_sph_obs(i_phiC,i_theC,3,2)*Rtmp2 + M12_surf_sph_obs(i_phiC,i_theC,3,3)*Rtmp3
    Iu3=M12_surf_sph_obs(i_phiC,i_theC,3,1)*Itmp1 + M12_surf_sph_obs(i_phiC,i_theC,3,2)*Itmp2 + M12_surf_sph_obs(i_phiC,i_theC,3,3)*Itmp3
+   !Ru1=Rtmp1! + M12_surf_sph_obs(i_phiC,i_theC,1,2)*Rtmp2 + M12_surf_sph_obs(i_phiC,i_theC,1,3)*Rtmp3
+   !Iu1=Itmp1! + M12_surf_sph_obs(i_phiC,i_theC,1,2)*Itmp2 + M12_surf_sph_obs(i_phiC,i_theC,1,3)*Itmp3
+   !Ru2=Rtmp2! + M12_surf_sph_obs(i_phiC,i_theC,2,2)*Rtmp2 + M12_surf_sph_obs(i_phiC,i_theC,2,3)*Rtmp3
+   !Iu2=Itmp2! + M12_surf_sph_obs(i_phiC,i_theC,2,2)*Itmp2 + M12_surf_sph_obs(i_phiC,i_theC,2,3)*Itmp3
+   !Ru3=Rtmp3! + M12_surf_sph_obs(i_phiC,i_theC,3,2)*Rtmp2 + M12_surf_sph_obs(i_phiC,i_theC,3,3)*Rtmp3
+   !Iu3=Itmp3! + M12_surf_sph_obs(i_phiC,i_theC,3,2)*Itmp2 + M12_surf_sph_obs(i_phiC,i_theC,3,3)*Itmp3
 
     scalC=      C_grid_rhat1(1,i_phiC,i_theC)*rprime_iwi1(1,i_wi,ip)
     scalC=scalC+C_grid_rhat1(2,i_phiC,i_theC)*rprime_iwi1(2,i_wi,ip)
@@ -190,6 +268,15 @@ CALL CPU_TIME(T1)
 !!$acc end data
 
 CALL CPU_TIME(T2)
+
+    if( is_cmd_arg_present("--save_outputs")) then
+        !call SetTextMode(0)
+        write (fileName, "(A7,I1,A4,A1)"), "data/Uc", NL, ".arr",char(0)
+        dims = shape(Uc)
+        dims(1) = dims(1) * 2;
+        call SaveArray(Uc, dims, size(dims), fileName)
+    end if
+
 !!$acc kernels 
     do ip=ipb(NL),ipe(NL) 
     io=(ip-ipb(NL))*PL(NL)

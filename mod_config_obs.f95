@@ -68,13 +68,16 @@ INTERFACE read_cmd_line
  MODULE PROCEDURE read_cmd_line
 END INTERFACE
 
+INTERFACE is_cmd_arg_present
+    MODULE PROCEDURE is_cmd_arg_present
+END INTERFACE
+
 INTERFACE get_cmd_arg_pos
-    !integer function get_cmd_arg_pos(arg, val)
-    !    IMPLICIT NONE
-    !    character arg*(*)
-    !    character val*(*)
-    !end function
     MODULE PROCEDURE get_cmd_arg_pos
+END INTERFACE
+
+INTERFACE get_cmd_arg_val
+    MODULE PROCEDURE get_cmd_arg_val
 END INTERFACE
 
 CONTAINS
@@ -87,18 +90,25 @@ IMPLICIT NONE
     allocate(cmdArgs(iargc()))
     do i=1, iargc()
         call getArg(i, cmdArgs(i))
-        print *, "read literal ", i, " : ", trim(cmdArgs(i))
-        if(cmdArgs(i) .eq. '2222') then
-            print *, "literal ", i, " matches!"
-        end if
+        !print *, "read literal ", i, " : ", trim(cmdArgs(i))
     end do   
     
 END SUBROUTINE read_cmd_line
 
-integer FUNCTION get_cmd_arg_pos(arg, val)
+logical FUNCTION is_cmd_arg_present(arg)
+    character arg*(*)
+    logical :: rc
+    integer :: idx
+
+    idx = get_cmd_arg_pos(arg)
+    rc = (idx .ne. (-1))
+
+    is_cmd_arg_present = rc
+END FUNCTION
+
+integer FUNCTION get_cmd_arg_pos(arg)
 IMPLICIT NONE    
     character arg*(*)
-    character val*(*)
     integer :: i, rc
 
     rc = -1
@@ -107,15 +117,27 @@ IMPLICIT NONE
         !print *, "read literal ", i, " : ", trim(cmdArgs(i))
         if(cmdArgs(i) .eq. arg) then
             rc = i
-            if(size(cmdArgs).gt.(i)) then
-                val = cmdArgs(i+1)
-            else 
-                !val = ' '
-            end if
-        end if
-    end do   
+        endif
+    end do
 
     get_cmd_arg_pos = rc
+END FUNCTION
+
+integer FUNCTION get_cmd_arg_val(arg, val)
+IMPLICIT NONE    
+    character arg*(*)
+    character val*(*)
+    integer :: rc
+
+    rc = get_cmd_arg_pos(arg)
+    !print *, "read literal ", rc, " : ", trim(cmdArgs(rc))
+    if(rc .ne. (-1)) then
+        val = cmdArgs(rc+1)
+    else 
+        val = ' '
+    end if
+
+    get_cmd_arg_val = rc
 END FUNCTION
 
 !************************************************
