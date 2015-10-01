@@ -140,43 +140,43 @@ CALL CPU_TIME(T1)
 
         !call SetTextMode(0)
 
-        write (fileName, "(A8,I1,A4,A1)"), "data/ipb", NL, ".arr",char(0)
+        write (fileName, "(A8,I1,A4,A1)"), "data/ipb", 5, ".arr",char(0)
         call SaveArrayInt(ipb, shape(ipb), size(shape(ipb)), fileName)
 
-        write (fileName, "(A8,I1,A4,A1)"), "data/ipe", NL, ".arr",char(0)
+        write (fileName, "(A8,I1,A4,A1)"), "data/ipe", 5, ".arr",char(0)
         call SaveArrayInt(ipe, shape(ipe), size(shape(ipe)), fileName)
 
-        write (fileName, "(A8,I1,A4,A1)"), "data/plp", NL, ".arr",char(0)
+        write (fileName, "(A8,I1,A4,A1)"), "data/plp", 5, ".arr",char(0)
         call SaveArrayInt(plp, shape(plp), size(shape(plp)), fileName)
 
-        write (fileName, "(A8,I1,A4,A1)"), "data/plt", NL, ".arr",char(0)
+        write (fileName, "(A8,I1,A4,A1)"), "data/plt", 5, ".arr",char(0)
         call SaveArrayInt(plt, shape(plt), size(shape(plt)), fileName)
 
-        write (fileName, "(A9,I1,A4,A1)"), "data/n_wi", NL, ".arr",char(0)
+        write (fileName, "(A9,I1,A4,A1)"), "data/n_wi", 5, ".arr",char(0)
         call SaveArrayInt(n_wi, shape(n_wi_out), size(shape(n_wi_out)), fileName)
 
-        write (fileName, "(A29,I1,A4,A1)"), "data/real_integrand_prep_J_ip", NL, ".arr",char(0)
+        write (fileName, "(A29,I1,A4,A1)"), "data/real_integrand_prep_J_ip", 5, ".arr",char(0)
         call SaveArray(real_integrand_prep_J_ip, shape(real_integrand_prep_J_ip), size(shape(real_integrand_prep_J_ip)), fileName)
 
-        write (fileName, "(A29,I1,A4,A1)"), "data/imag_integrand_prep_J_ip", NL, ".arr",char(0)
+        write (fileName, "(A29,I1,A4,A1)"), "data/imag_integrand_prep_J_ip", 5, ".arr",char(0)
         call SaveArray(imag_integrand_prep_J_ip, shape(imag_integrand_prep_J_ip), size(shape(imag_integrand_prep_J_ip)), fileName)
 
-        write (fileName, "(A17,I1,A4,A1)"), "data/C_grid_rhat1", NL, ".arr",char(0)
+        write (fileName, "(A17,I1,A4,A1)"), "data/C_grid_rhat1", 5, ".arr",char(0)
         call SaveArray(C_grid_rhat1, shape(C_grid_rhat1), size(shape(C_grid_rhat1)), fileName)
 
-        write (fileName, "(A21,I1,A4,A1)"), "data/M12_surf_sph_obs", NL, ".arr",char(0)
+        write (fileName, "(A21,I1,A4,A1)"), "data/M12_surf_sph_obs", 5, ".arr",char(0)
         call SaveArray(M12_surf_sph_obs, shape(M12_surf_sph_obs), size(shape(M12_surf_sph_obs)), fileName)
 
-        write (fileName, "(A20,I1,A4,A1)"), "data/M12_sph_obs_obs", NL, ".arr",char(0)
+        write (fileName, "(A20,I1,A4,A1)"), "data/M12_sph_obs_obs", 5, ".arr",char(0)
         call SaveArray(M12_sph_obs_obs, shape(M12_sph_obs_obs), size(shape(M12_sph_obs_obs)), fileName)
 
-        write (fileName, "(A16,I1,A4,A1)"), "data/rprime_iwi1", NL, ".arr",char(0)
+        write (fileName, "(A16,I1,A4,A1)"), "data/rprime_iwi1", 5, ".arr",char(0)
         call SaveArray(rprime_iwi1, shape(rprime_iwi1), size(shape(rprime_iwi1)), fileName)
 
-        write (fileName, "(A7,I1,A4,A1)"), "data/wi", NL, ".arr",char(0)
+        write (fileName, "(A7,I1,A4,A1)"), "data/wi", 5, ".arr",char(0)
         call SaveArray(wi, shape(wi), size(shape(wi)), fileName)
 
-        write (fileName, "(A7,I1,A4,A1)"), "data/k0", NL, ".arr",char(0)
+        write (fileName, "(A7,I1,A4,A1)"), "data/k0", 5, ".arr",char(0)
         call SaveArray(k0_out, shape(k0_out), size(shape(k0_out)), fileName)
     end if
 
@@ -271,7 +271,7 @@ CALL CPU_TIME(T2)
 
     if( is_cmd_arg_present("--save_outputs")) then
         !call SetTextMode(0)
-        write (fileName, "(A7,I1,A4,A1)"), "data/Uc", NL, ".arr",char(0)
+        write (fileName, "(A7,I1,A4,A1)"), "data/Uc", 5, ".arr",char(0)
         dims = shape(Uc)
         dims(1) = dims(1) * 2;
         call SaveArray(Uc, dims, size(dims), fileName)
