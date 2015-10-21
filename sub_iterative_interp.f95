@@ -445,10 +445,14 @@ USE UnitTestUtilsDecl
     integer elementSize
     integer, dimension(:), allocatable :: dims
 
+    integer :: temp_buffer(0:9)
+
     !call test_array_storage(e_f_1r, L)
    
     ! in this mode we save all inputs necessary for a stand-alone unit tester:     
-    if( is_cmd_arg_present("save_inputs")) then
+    if( is_cmd_arg_present("--save_inputs")) then
+        ! ipb(l), ipe(l), iColt, plp(l-1), plt(l-1)
+
         write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
         call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), fileName)
         
@@ -460,6 +464,26 @@ USE UnitTestUtilsDecl
 
         write (fileName, "(A21,I1,A4,A1)"), "data/cen_pat_ccar_ip1", L, ".arr",char(0)
         call SaveArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), fileName)
+
+        temp_buffer(0) = iColt
+        write (fileName, "(A10,I1,A4,A1)"), "data/iColt", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = ipb(L)
+        write (fileName, "(A8,I1,A4,A1)"), "data/ipb", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = ipe(L)
+        write (fileName, "(A8,I1,A4,A1)"), "data/ipe", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = plp(L)
+        write (fileName, "(A8,I1,A4,A1)"), "data/plp", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = plt(L)
+        write (fileName, "(A8,I1,A4,A1)"), "data/plt", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
     end if
 
     if(is_cmd_arg_present("--test_inputs")) then
@@ -546,7 +570,7 @@ USE UnitTestUtilsDecl
 
     ! in this mode we save all outputs necessary for comparison to the results of a stand-alone 
     ! unit-tester:
-    if( is_cmd_arg_present("save_outputs")) then
+    if( is_cmd_arg_present("--save_outputs")) then
         write (fileName, "(A10,I1,A4,A1)"), "data/tempr", L, ".arr",char(0)
         call SaveArray(tempr, shape(tempr), size(shape(tempr)), fileName)
         
@@ -680,7 +704,7 @@ real(WP) :: dtl(5,20)
 
 	  !isize=140000000/2
 	  !isize=100000000/2
-	  isize=30000000/2
+	  isize=300000000/2
 	  !isize=1000000/2
 CALL CPU_TIME(T0)
           ALLOCATE(tempr(3,isize))
@@ -787,7 +811,6 @@ print*,'  L     '
 print 111,l,(dtl(ii,l),ii=1,3)      
 111	format(' ',i3,4x,5(f5.2,3x))
 	enddo
-   
 END SUBROUTINE iterative_interp
 
 

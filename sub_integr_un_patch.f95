@@ -134,7 +134,7 @@ CALL CPU_TIME(T1)
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     ! in this mode we save all inputs necessary for a stand-alone unit tester:
-    if( is_cmd_arg_present("--save_inputs")) then
+    if( is_cmd_arg_present("save_inputs")) then
         n_wi_out(1) = n_wi
         k0_out = k0;       
 
@@ -200,9 +200,9 @@ CALL CPU_TIME(T1)
 !!$acc kernels loop collapse(3) gang worker(8)
 !!$acc kernels loop collapse(3) gang 
   do 10 ip=ipb(NL),ipe(NL) 
-  do 11 i_phiC=1,PLp(NL)   !-1  for phi=2*pi          ! phi pattern length (coarse grid)
 !!$acc loop gang 
   do 12 i_theC=1,PLt(NL)              ! theta pattern length (coarse grid)
+  do 11 i_phiC=1,PLp(NL)   !-1  for phi=2*pi          ! phi pattern length (coarse grid)
     !io=(ip-ipb(NL))*PL(NL)
 
    re_theC = 0._wp
@@ -261,15 +261,15 @@ CALL CPU_TIME(T1)
     !Ucar(3,1,io+(i_phiC-1)*PLt(NL)+i_theC) = cmplx(Ru3,Iu3,wp)
 
 
-  12 continue
   11 continue
+  12 continue
   10 continue
 !!$acc end kernels
 !!$acc end data
 
 CALL CPU_TIME(T2)
 
-    if( is_cmd_arg_present("--save_outputs")) then
+    if( is_cmd_arg_present("save_outputs")) then
         !call SetTextMode(0)
         write (fileName, "(A7,I1,A4,A1)"), "data/Uc", 5, ".arr",char(0)
         dims = shape(Uc)
