@@ -4,6 +4,7 @@ PROGRAM FASTREFL
 USE integr_Abram 
 USE source
 USE config_obs       
+USE UnitTestUtilsDecl
 
 IMPLICIT NONE
 

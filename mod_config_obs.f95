@@ -3,6 +3,7 @@ MODULE config_obs
 USE type_point
 USE interpol       !for the number of extra points P,NP
 USE config_patches !for the number of levels NL
+USE UnitTestUtilsDecl
 
 IMPLICIT NONE
 
@@ -64,81 +65,108 @@ INTERFACE grid_length
  MODULE PROCEDURE grid_length
 END INTERFACE
 
-INTERFACE read_cmd_line
- MODULE PROCEDURE read_cmd_line
-END INTERFACE
+!INTERFACE read_cmd_line
+! MODULE PROCEDURE read_cmd_line
+!END INTERFACE
 
-INTERFACE is_cmd_arg_present
-    MODULE PROCEDURE is_cmd_arg_present
-END INTERFACE
+!INTERFACE is_cmd_arg_present
+!    MODULE PROCEDURE is_cmd_arg_present
+!END INTERFACE
 
-INTERFACE get_cmd_arg_pos
-    MODULE PROCEDURE get_cmd_arg_pos
-END INTERFACE
+!INTERFACE get_cmd_arg_pos
+!    MODULE PROCEDURE get_cmd_arg_pos
+!END INTERFACE
 
-INTERFACE get_cmd_arg_val
-    MODULE PROCEDURE get_cmd_arg_val
+!INTERFACE get_cmd_arg_val
+!    MODULE PROCEDURE get_cmd_arg_val
+!END INTERFACE
+
+INTERFACE is_serialize_stage
+    MODULE PROCEDURE is_serialize_stage
 END INTERFACE
 
 CONTAINS
 
-SUBROUTINE read_cmd_line
-IMPLICIT NONE    
-    integer :: i
-    character(128) :: literal
 
-    allocate(cmdArgs(iargc()))
-    do i=1, iargc()
-        call getArg(i, cmdArgs(i))
-        !print *, "read literal ", i, " : ", trim(cmdArgs(i))
-    end do   
-    
-END SUBROUTINE read_cmd_line
-
-logical FUNCTION is_cmd_arg_present(arg)
-    character arg*(*)
-    logical :: rc
-    integer :: idx
-
-    idx = get_cmd_arg_pos(arg)
-    rc = (idx .ne. (-1))
-
-    is_cmd_arg_present = rc
-END FUNCTION
-
-integer FUNCTION get_cmd_arg_pos(arg)
-IMPLICIT NONE    
-    character arg*(*)
-    integer :: i, rc
-
-    rc = -1
-    do i=1, iargc()
-        call getArg(i, cmdArgs(i))
-        !print *, "read literal ", i, " : ", trim(cmdArgs(i))
-        if(cmdArgs(i) .eq. arg) then
-            rc = i
-        endif
-    end do
-
-    get_cmd_arg_pos = rc
-END FUNCTION
-
-integer FUNCTION get_cmd_arg_val(arg, val)
-IMPLICIT NONE    
-    character arg*(*)
-    character val*(*)
+function is_serialize_stage(curr_stage) result(rc)
+!IMPLICIT NONE
+    integer :: curr_stage
     integer :: rc
+    integer :: req_stage
+    character(len=128) :: cmdVal
 
-    rc = get_cmd_arg_pos(arg)
-    !print *, "read literal ", rc, " : ", trim(cmdArgs(rc))
-    if(rc .ne. (-1)) then
-        val = cmdArgs(rc+1)
-    else 
-        val = ' '
+    rc = 0
+    req_stage = -1
+
+    req_stage = get_cmd_arg_val("--stage", cmdVal)
+    read(cmdVal,*) req_stage
+
+    if( req_stage.eq.curr_stage ) then
+        print *, "requested stage is", curr_stage
+        rc = 1
     end if
 
-    get_cmd_arg_val = rc
-END FUNCTION
+    return
+
+end function
+
+!SUBROUTINE read_cmd_line
+!IMPLICIT NONE    
+!    integer :: i
+!    character(128) :: literal
+!
+!    allocate(cmdArgs(iargc()))
+!    do i=1, iargc()
+!        call getArg(i, cmdArgs(i))
+!        !print *, "read literal ", i, " : ", trim(cmdArgs(i))
+!    end do   
+!    
+!END SUBROUTINE read_cmd_line
+!
+!logical FUNCTION is_cmd_arg_present(arg)
+!    character arg*(*)
+!    logical :: rc
+!    integer :: idx
+!
+!    idx = get_cmd_arg_pos(arg)
+!    rc = (idx .ne. (-1))
+!
+!    is_cmd_arg_present = rc
+!END FUNCTION
+!
+!integer FUNCTION get_cmd_arg_pos(arg)
+!IMPLICIT NONE    
+!    character arg*(*)
+!    integer :: i, rc
+!
+!    rc = -1
+!    do i=1, iargc()
+!        call getArg(i, cmdArgs(i))
+!        !print *, "read literal ", i, " : ", trim(cmdArgs(i))
+!        if(cmdArgs(i) .eq. arg) then
+!            rc = i
+!        endif
+!    end do
+!
+!    get_cmd_arg_pos = rc
+!END FUNCTION
+!
+!integer FUNCTION get_cmd_arg_val(arg, val)
+!IMPLICIT NONE    
+!    character arg*(*)
+!    character val*(*)
+!    integer :: rc
+!
+!    rc = get_cmd_arg_pos(arg)
+!    !print *, "read literal ", rc, " : ", trim(cmdArgs(rc))
+!    if(rc .ne. (-1)) then
+!        val = cmdArgs(rc+1)
+!    else 
+!        val = ' '
+!    end if
+!
+!    get_cmd_arg_val = rc
+!END FUNCTION
 
 !************************************************
 SUBROUTINE def_config_obs

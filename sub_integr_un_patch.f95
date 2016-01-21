@@ -2,6 +2,7 @@ SUBROUTINE integr_sur_un_patch(ip1)
 
 USE integr_Abram
 USE config_obs
+USE UnitTestUtilsDecl
 
 IMPLICIT NONE
 
@@ -48,7 +49,7 @@ COMPLEX(wp),dimension(:,:,:,:),allocatable :: Uc
 character(len=128) :: fileName, val
 integer, dimension(:), allocatable :: dims
 integer :: n_wi_out(2)
-real*8 k0_out(2)
+real*8 k0_out(2), req_serialize
 
 
       ALLOCATE(vari(n,n_wi))
@@ -132,9 +133,16 @@ CALL CPU_TIME(T1)
 ! Uc
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    req_serialize = is_serialize_stage(0) 
+
+    if( is_cmd_arg_present("--text_inputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if
 
     ! in this mode we save all inputs necessary for a stand-alone unit tester:
-    if( is_cmd_arg_present("save_inputs")) then
+    if( is_cmd_arg_present("--save_inputs").and.(req_serialize.eq.1)) then
         n_wi_out(1) = n_wi
         k0_out = k0;       
 
@@ -269,7 +277,13 @@ CALL CPU_TIME(T1)
 
 CALL CPU_TIME(T2)
 
-    if( is_cmd_arg_present("save_outputs")) then
+    if( is_cmd_arg_present("--text_outputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if
+   
+   if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1) ) then
         !call SetTextMode(0)
         write (fileName, "(A7,I1,A4,A1)"), "data/Uc", 5, ".arr",char(0)
         dims = shape(Uc)

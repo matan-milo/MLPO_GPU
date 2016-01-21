@@ -12,14 +12,14 @@ integer ::i2,i1,mP
 type(vect3),dimension(2,PLp(0),PLt(0)) :: I_grid_rhat
 
 real(wp) :: dth,th,dph,ph
-REAL(wp),DIMENSION(3,0:nl,2,plp(0),plt(0))  :: I_grid_rhat1
+REAL(wp),DIMENSION(3,plp(0),plt(0),0:nl,2)  :: I_grid_rhat1
 REAL(wp) cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3)
 
 REAL(wp),DIMENSION(:,:,:,:,:), allocatable  :: I_grid_rhat1_t
 REAL(wp),DIMENSION(:,:,:), allocatable  :: cen_pat_ccar_ip1_t
 
      ALLOCATE(cen_pat_ccar_ip1_t(3,nl,1:(4**(NL+1)-1)/3))
-     ALLOCATE(I_grid_rhat1_t(3,0:nl,2,PLp(0),PLt(0)))
+     ALLOCATE(I_grid_rhat1_t(3,PLp(0),PLt(0),0:nl,2))
 
 
       icol=1 
@@ -29,9 +29,9 @@ REAL(wp),DIMENSION(:,:,:), allocatable  :: cen_pat_ccar_ip1_t
 !!$acc kernels 
       do ii=1,PLp(NL)
        do i=1,PLt(NL)
-        I_grid_rhat1_t(1,nl,icol,ii,i)=C_grid_rhat(ii,i)%xx
-        I_grid_rhat1_t(2,nl,icol,ii,i)=C_grid_rhat(ii,i)%yy
-        I_grid_rhat1_t(3,nl,icol,ii,i)=C_grid_rhat(ii,i)%zz
+        I_grid_rhat1_t(1,ii,i,nl,icol)=C_grid_rhat(ii,i)%xx
+        I_grid_rhat1_t(2,ii,i,nl,icol)=C_grid_rhat(ii,i)%yy
+        I_grid_rhat1_t(3,ii,i,nl,icol)=C_grid_rhat(ii,i)%zz
        end do
       end do
 !!$acc end kernels
@@ -55,22 +55,22 @@ REAL(wp),DIMENSION(:,:,:), allocatable  :: cen_pat_ccar_ip1_t
 !!$acc region
        do  ii=1,PLp(L-1)
        do  i=1,PLt(L-1)
-        I_grid_rhat1_t(1,l-1,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%xx
-        I_grid_rhat1_t(2,l-1,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%yy
-        I_grid_rhat1_t(3,l-1,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%zz
-	enddo
-	enddo
+        I_grid_rhat1_t(1,ii,i,l-1,icolt)=I_grid_rhat(icolt,ii,i)%xx
+        I_grid_rhat1_t(2,ii,i,l-1,icolt)=I_grid_rhat(icolt,ii,i)%yy
+        I_grid_rhat1_t(3,ii,i,l-1,icolt)=I_grid_rhat(icolt,ii,i)%zz
+    enddo
+    enddo
           do ip=ipb(L),ipe(L)
           cen_pat_ccar_ip1_t(1,l,ip)=cen_pat_ccar_ip(ip)%xx
           cen_pat_ccar_ip1_t(2,l,ip)=cen_pat_ccar_ip(ip)%yy
           cen_pat_ccar_ip1_t(3,l,ip)=cen_pat_ccar_ip(ip)%zz
-	  enddo
+      enddo
 
         icol=icolt 
 
 !!$acc end kernels
 !!$acc end region
-	!enddo
+    !enddo
    20 continue          !levels
 
 I_grid_rhat1=I_grid_rhat1_t
@@ -78,12 +78,12 @@ cen_pat_ccar_ip1=cen_pat_ccar_ip1_t
 !$acc update  device (I_grid_rhat1,cen_pat_ccar_ip1)
 !!$acc kernels 
 !!$acc end kernels
-	
+    
 
 return
 END SUBROUTINE gen_coeff
 
-	subroutine iterative_0_phase(l,icol,tempr,tempi)
+    subroutine iterative_0_phase(l,icol,tempr,tempi)
 
 USE config_obs
 
@@ -94,184 +94,377 @@ integer :: ip,icolt,io,ioo,ii,i,L
 real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
 real(wp) ::  tempi(3,ipb(l):ipe(L),plp(l),plt(l))
 
-	tempr=0
-	tempi=0
+    tempr=0
+    tempi=0
 !!$acc region
 !$acc kernels
           do ip=ipb(l),ipe(l)          
-	    io=(ip-ipb(L))*PL(L)                   ! offset index for L level patch (small patch)
-	  do ii=1,PLp(L)               
-	  do i=1,PLt(l)             
+        io=(ip-ipb(L))*PL(L)                   ! offset index for L level patch (small patch)
+      do ii=1,PLp(L)               
+      do i=1,PLt(l)             
           tempr(:,ip,ii,i)=real(ucar(:,icol,io+(ii-1)*PLt(L)+i))
           tempi(:,ip,ii,i)=dimag(ucar(:,icol,io+(ii-1)*PLt(L)+i))
-	  enddo
-	  enddo
-	  enddo
+      enddo
+      enddo
+      enddo
 !!$acc end region
 !$acc end kernels
 
-	return
-	end
+    return
+    end
 
-	subroutine iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,tempr,tempi)
-
+subroutine iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,tempr,tempi)
 USE config_obs
 
 IMPLICIT NONE
-integer icol
-integer i1,i2
-integer :: ip,io,ioo,ii,i,L
-complex(wp) :: Expjk
-real(wp) :: Expjk_r,Expjk_i
-real(wp) :: scalC
-real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
-real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
-REAL(wp),DIMENSION(3,0:nl,2,plp(0),plt(0))  :: I_grid_rhat1
-REAL(wp) cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3)
-real(wp) tempr1,tempr2,tempr3
-real(wp) tempi1,tempi2,tempi3
-real(wp) tempexp_r1,tempexp_i1
-real(wp) tempexp_r2,tempexp_i2
-real(wp) tempexp_r3,tempexp_i3
+
+    integer icol
+    integer i1,i2
+    integer :: ip,io,ioo,ii,i,L
+    complex(wp) :: Expjk
+    real(wp) :: Expjk_r,Expjk_i
+    real(wp) :: scalC
+    real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
+    real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
+    REAL(wp),DIMENSION(3,plp(0),plt(0),0:nl,2)  :: I_grid_rhat1
+    REAL(wp) cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3)
+    real(wp) tempr1,tempr2,tempr3
+    real(wp) tempi1,tempi2,tempi3
+    real(wp) tempexp_r1,tempexp_i1
+    real(wp) tempexp_r2,tempexp_i2
+    real(wp) tempexp_r3,tempexp_i3
+
+    character(len=128) :: fileName, val
+    integer elementSize, req_serialize
+    integer, dimension(:), allocatable :: dims
+
+    integer :: temp_buffer(0:9)
+    real(wp) :: temp_rbuffer(0:9)
+   
+    req_serialize = is_serialize_stage(1)  
+ 
+    !call test_array_storage(e_f_1r, L)
+    if( is_cmd_arg_present("--text_inputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if   
+    ! in this mode we save all inputs necessary for a stand-alone unit tester:     
+    if( is_cmd_arg_present("--save_inputs").and.(req_serialize.eq.1) ) then
+        ! ipb(l), ipe(l), iColt, plp(l-1), plt(l-1)
+
+        write (fileName, "(A10,I1,A4,A1)"), "data/tempr", L, ".arr",char(0)
+        call SaveArray(tempr, shape(tempr), size(shape(tempr)), fileName)
+        
+        write (fileName, "(A10,I1,A4,A1)"), "data/tempi", L, ".arr",char(0)
+        call SaveArray(tempi, shape(tempi), size(shape(tempi)), fileName)
+
+        write (fileName, "(A17,I1,A4,A1)"), "data/I_grid_rhat1", L, ".arr",char(0)
+        call SaveArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), fileName)
+
+        write (fileName, "(A21,I1,A4,A1)"), "data/cen_pat_ccar_ip1", L, ".arr",char(0)
+        call SaveArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), fileName)
+
+        temp_buffer(0) = iCol
+        write (fileName, "(A9,I1,A4,A1)"), "data/iCol", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = ipb(L)
+        write (fileName, "(A8,I1,A4,A1)"), "data/ipb", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = ipe(L)
+        write (fileName, "(A8,I1,A4,A1)"), "data/ipe", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = plp(L)
+        temp_buffer(1) = plp(0)
+        write (fileName, "(A8,I1,A4,A1)"), "data/plp", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = plt(L)
+        temp_buffer(1) = plt(0)
+        write (fileName, "(A8,I1,A4,A1)"), "data/plt", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = NL
+        write (fileName, "(A7,I1,A4,A1)"), "data/NL", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_rbuffer(0) = k0
+        print *, "writing value of k0: ", k0, temp_rbuffer(0) 
+        write (fileName, "(A7,I1,A4,A1)"), "data/k0", L, ".arr",char(0)
+        call SaveArray(temp_rbuffer, shape(temp_rbuffer), size(shape(temp_rbuffer)), fileName)
+    end if
 
 !!$acc kernels loop collapse(3) 
 !!$acc region
 !!$acc kernels present(tempr,tempi,I_grid_rhat1,cen_pat_ccar_ip1)
 !$acc kernels present(tempr,tempi,I_grid_rhat1,cen_pat_ccar_ip1)
-       do 21 ip=ipb(l),ipe(l)                 ! for all L level patches (small patches)
-	  do 22 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
-	     do 26 i=1,PLt(L)                    ! pattern length theta, coarse (L level)
-                  scalC=      I_grid_rhat1(1,l,icol,ii,i)*cen_pat_ccar_ip1(1,l,ip)
-                  scalC=scalC+I_grid_rhat1(2,l,icol,ii,i)*cen_pat_ccar_ip1(2,l,ip)
-                  scalC=scalC+I_grid_rhat1(3,l,icol,ii,i)*cen_pat_ccar_ip1(3,l,ip)
-                  scalC=k0*scalC
+    do 21 ip=ipb(l),ipe(l)                 ! for all L level patches (small patches)
+        do 22 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
+            do 26 i=1,PLt(L)                    ! pattern length theta, coarse (L level)
+                scalC=      I_grid_rhat1(1,ii,i,l,icol)*cen_pat_ccar_ip1(1,l,ip)
+                scalC=scalC+I_grid_rhat1(2,ii,i,l,icol)*cen_pat_ccar_ip1(2,l,ip)
+                scalC=scalC+I_grid_rhat1(3,ii,i,l,icol)*cen_pat_ccar_ip1(3,l,ip)
+                scalC=k0*scalC
 
-              Expjk_r=COS(scalC)
-              Expjk_i=-SIN(scalC)
-	      tempr1=tempr(1,ip,ii,i)
-	      tempr2=tempr(2,ip,ii,i)
-	      tempr3=tempr(3,ip,ii,i)
-	      tempi1=tempi(1,ip,ii,i)
-	      tempi2=tempi(2,ip,ii,i)
-	      tempi3=tempi(3,ip,ii,i)
-	     tempexp_r1=tempr1*expjk_r-tempi1*expjk_i
-	     tempexp_r2=tempr2*expjk_r-tempi2*expjk_i
-	     tempexp_r3=tempr3*expjk_r-tempi3*expjk_i
-	     tempexp_i1=tempr1*expjk_i+tempi1*expjk_r
-	     tempexp_i2=tempr2*expjk_i+tempi2*expjk_r
-	     tempexp_i3=tempr3*expjk_i+tempi3*expjk_r
-             tempr(1,ip,ii,i)=tempexp_r1
-             tempr(2,ip,ii,i)=tempexp_r2
-             tempr(3,ip,ii,i)=tempexp_r3
-             tempi(1,ip,ii,i)=tempexp_i1
-             tempi(2,ip,ii,i)=tempexp_i2
-             tempi(3,ip,ii,i)=tempexp_i3
-       26   continue
-       22   continue
+                Expjk_r=COS(scalC)
+                Expjk_i=-SIN(scalC)
+                tempr1=tempr(1,ip,ii,i)
+                tempr2=tempr(2,ip,ii,i)
+                tempr3=tempr(3,ip,ii,i)
+                tempi1=tempi(1,ip,ii,i)
+                tempi2=tempi(2,ip,ii,i)
+                tempi3=tempi(3,ip,ii,i)
+                tempexp_r1=tempr1*expjk_r-tempi1*expjk_i
+                tempexp_r2=tempr2*expjk_r-tempi2*expjk_i
+                tempexp_r3=tempr3*expjk_r-tempi3*expjk_i
+                tempexp_i1=tempr1*expjk_i+tempi1*expjk_r
+                tempexp_i2=tempr2*expjk_i+tempi2*expjk_r
+                tempexp_i3=tempr3*expjk_i+tempi3*expjk_r
+                tempr(1,ip,ii,i)=tempexp_r1
+                tempr(2,ip,ii,i)=tempexp_r2
+                tempr(3,ip,ii,i)=tempexp_r3
+                tempi(1,ip,ii,i)=tempexp_i1
+                tempi(2,ip,ii,i)=tempexp_i2
+                tempi(3,ip,ii,i)=tempexp_i3
 
-       21   continue
+
+                !tempr(1,ip,ii,i) = I_grid_rhat1(1,ii,i,l,icol)
+                !tempr(2,ip,ii,i) = I_grid_rhat1(2,ii,i,l,icol)
+                !tempr(3,ip,ii,i) = I_grid_rhat1(3,ii,i,l,icol)
+
+                !tempi(1,ip,ii,i) = cen_pat_ccar_ip1(1,l,ip)
+                !tempi(2,ip,ii,i) = cen_pat_ccar_ip1(2,l,ip)
+                !tempi(3,ip,ii,i) = cen_pat_ccar_ip1(3,l,ip)
+26          continue
+22      continue
+21  continue
 !!$acc end region
 !$acc end kernels
 
-	return
-	end
+    if( is_cmd_arg_present("--text_outputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if   
+
+    if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)) then
+        write (fileName, "(A14,I1,A4,A1)"), "data/tempr_out", L, ".arr",char(0)
+        call SaveArray(tempr, shape(tempr), size(shape(tempr)), fileName)
+        
+        write (fileName, "(A14,I1,A4,A1)"), "data/tempi_out", L, ".arr",char(0)
+        call SaveArray(tempi, shape(tempi), size(shape(tempi)), fileName)
+    end if
+
+return
+end
+
+!function is_serialize_stage(curr_stage) result(rc)
+!!IMPLICIT NONE
+!    integer :: curr_stage
+!    integer :: rc
+!    integer :: req_stage
+!    character(len=128) :: cmdVal 
+!
+!    rc = 0
+!    req_stage = -1
+!    
+!    req_stage = get_cmd_arg_val("--stage", cmdVal)
+!    read(cmdVal,*) req_stage
+!
+!    if( req_stage.eq.curr_stage ) then
+!        print *, "requested stage is", curr_stage
+!        rc = 1
+!    end if
+!
+!    return
+!    
+!end function
 
 subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
-		USE config_obs
+    USE config_obs
+    USE UnitTestUtilsDecl
 
-		IMPLICIT NONE
-		integer i1,i2
-		integer :: ip,io,ioo,ii,i,L
-		real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
-		real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
+    IMPLICIT NONE
+    integer i1,i2
+    integer :: ip,io,ioo,ii,i,L
+    real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
+    real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
 
-		real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
-		real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
-		real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fr
-		real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fi
-		real(wp) tempr1(3,20000,20000)
-		real(wp) tempi1(3,20000,20000)
-		integer :: mP
+    real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+    real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+    real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fr
+    real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fi
+    real(wp) tempr1(3,20000,20000)
+    real(wp) tempi1(3,20000,20000)
+    integer :: mP, req_serialize
 
-		e_f_1r=0
-		e_f_1i=0
-		do 2110 ip=ipb(L),ipe(L)                  ! for all L level patches (small patches)
-			do  ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
-				do  i=1,PLt(L)                      ! pattern length phi, coarse (L level)
-					tempr1(:,ii,i)=tempr(:,ip,ii,i)
-					tempi1(:,ii,i)=tempi(:,ip,ii,i)
-				enddo
-			enddo
-			
-																													! in transition from level L to L-1, the grid dimensions change as foolows:
-																													! PLp(L-1) = ((PLp(L) * 2) - 5)
-																													! can we depend on this?
-																												
-																													! indexing examples following for PLp = 1000 ,PLt = 1000:
-			do 221 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)							ii: 1, 2, 3, ... , 1000
-				i1=(ii-P1)*2-1                          ! Corresponding row, level L-1 (phi, fine)					i1: -1, 1, 3, ... , 1997 --- correct? according to this, it crosses the next level bounds (see above) 
-				do 27 i=(P1+1),(PLt(L)-P1)              ! along theta column, coarse								i : 2, 3, 4, ... , 999
-					i2=(i-P1)*2-1                          ! Corresponding column, level L-1 (theta, fine, odd)		i2: 1, 3, 5, ..., 1995
-					E_Fr(:,i1,i2)=tempr1(:,ii,i)! No Interpolation ODD points
-					E_Fi(:,i1,i2)=tempi1(:,ii,i)! No Interpolation ODD points
-		   27  	continue
+    character(len=128) :: fileName
+    integer :: temp_buffer(0:9)
+    real(wp) :: temp_rbuffer(0:9)
 
-				do 28 i=(P1+1),(PLt(L)-P1-1)            ! along theta,coarse (L level)								i : 2, 3, 4, ... , 998
-					i2=(i-P1)*2                            ! along theta,fine, even columns							i2: 2, 4, 6, ... , 1994
-					E_Fr(:,i1,i2)=0                           ! Initialize
-					E_Fi(:,i1,i2)=0                           ! Initialize
-					do 29 mP=-P1,P
-						E_Fr(:,i1,i2)=E_Fr(:,i1,i2)+CC(mP)*tempr1(:,ii,i+mp)
-						E_Fi(:,i1,i2)=E_Fi(:,i1,i2)+CC(mP)*tempi1(:,ii,i+mp)
-	   29     		continue
-	   28    	continue
 
-	   221 	continue      ! Phi - Row loop
+    !call read_cmd_line()
 
-			do 34 i=1,PLt(L-1)                        ! Theta - Column loop											i : 1, 2, 3, ... , 1995
-				do 35 ii=1,(PLp(L-1)-1),2                ! Phi - ODD Row loop										ii: 1, 3, 5, ... , 1993 b
-					E_Fr(:,ii+1,i)=0                           ! Initialize EVEN phi points					(ii+1)	i1: 2, 4, 6, ... , 1994 	
-					E_Fi(:,ii+1,i)=0                           ! Initialize EVEN phi points					(i)     i2: 1, 2, 3, ... , 1995
-					do 32 mP=-P1,P																		!			mp: -1, 0, 1, 2
-						E_Fr(:,ii+1,i)=E_Fr(:,ii+1,i)+CC(mP)*E_Fr(:,ii+2*mP,i) ! Interpolation EVEN points	
-						E_Fi(:,ii+1,i)=E_Fi(:,ii+1,i)+CC(mP)*E_Fi(:,ii+2*mP,i) ! Interpolation EVEN points
-	   32     		continue
-	   35    	continue       ! Phi - ODD Row loop
-	   34  	continue       ! Theta - Column loop
+    req_serialize = is_serialize_stage(4)
+    
+    if( is_cmd_arg_present("--text_inputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if   
+    print *, "req_serialize: ", req_serialize
+    ! in this mode we save all inputs necessary for a stand-alone unit tester:     
+    if( is_cmd_arg_present("--save_inputs").and.(req_serialize.eq.1) ) then
+        ! ipb(l), ipe(l), iColt, plp(l-1), plt(l-1)
 
-			do i=1,PLt(L-1)                          ! pattern lengt
-				do  ii=1,PLp(L-1)                          ! pattern length
-					E_F_1r(:,ii,i,ip)=E_Fr(:,ii,i)
-					E_F_1i(:,ii,i,ip)=E_Fi(:,ii,i)
-				enddo
-			enddo
+        write (fileName, "(A10,I1,A4,A1)"), "data/tempr", L, ".arr",char(0)
+        call SaveArray(tempr, shape(tempr), size(shape(tempr)), fileName)
+        
+        write (fileName, "(A10,I1,A4,A1)"), "data/tempi", L, ".arr",char(0)
+        call SaveArray(tempi, shape(tempi), size(shape(tempi)), fileName)
 
-2110	continue        !subdomains
+        write (fileName, "(A7,I1,A4,A1)"), "data/CC", L, ".arr",char(0)
+        call SaveArray(CC, shape(CC), size(shape(CC)), fileName)
 
-		return
+        temp_buffer(0) = P
+        write (fileName, "(A6,I1,A4,A1)"), "data/P", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = P1
+        write (fileName, "(A7,I1,A4,A1)"), "data/P1", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = ipb(L)
+        write (fileName, "(A8,I1,A4,A1)"), "data/ipb", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = ipe(L)
+        write (fileName, "(A8,I1,A4,A1)"), "data/ipe", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = plp(L)
+        write (fileName, "(A8,I1,A4,A1)"), "data/plp", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = plt(L)
+        write (fileName, "(A8,I1,A4,A1)"), "data/plt", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = plp(L-1)
+        write (fileName, "(A10,I1,A4,A1)"), "data/plpm1", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = plt(L-1)
+        write (fileName, "(A10,I1,A4,A1)"), "data/pltm1", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = 16
+        write (fileName, "(A14,I1,A4,A1)"), "data/tile_size", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = 8
+        write (fileName, "(A18,I1,A4,A1)"), "data/thread_factor", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+    end if
+
+    e_f_1r=0
+    e_f_1i=0
+    do 2110 ip=ipb(L),ipe(L)                  ! for all L level patches (small patches)
+        do  ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
+            do  i=1,PLt(L)                      ! pattern length phi, coarse (L level)
+                tempr1(:,ii,i)=tempr(:,ip,ii,i)
+                tempi1(:,ii,i)=tempi(:,ip,ii,i)
+            enddo
+        enddo
+
+        ! in transition from level L to L-1, the grid dimensions change as foolows:
+        ! PLp(L-1) = ((PLp(L) * 2) - 5)
+        ! can we depend on this?
+                                                                                                                
+                                                                                                                    ! indexing examples following for PLp = 1000 ,PLt = 1000:
+        do 221 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)                          ii: 1, 2, 3, ... , 1000
+            i1=(ii-P1)*2-1                          ! Corresponding row, level L-1 (phi, fine)                  i1: -1, 1, 3, ... , 1997 --- correct? according to this, it crosses the next level bounds (see above) 
+            do 27 i=(P1+1),(PLt(L)-P1)              ! along theta column, coarse                                i : 2, 3, 4, ... , 999
+                i2=(i-P1)*2-1                          ! Corresponding column, level L-1 (theta, fine, odd)     i2: 1, 3, 5, ..., 1995
+                E_Fr(:,i1,i2)=tempr1(:,ii,i)! No Interpolation ODD points
+                E_Fi(:,i1,i2)=tempi1(:,ii,i)! No Interpolation ODD points
+    27      continue
+
+            do 28 i=(P1+1),(PLt(L)-P1-1)            ! along theta,coarse (L level)                              i : 2, 3, 4, ... , 998
+                i2=(i-P1)*2                            ! along theta,fine, even columns                         i2: 2, 4, 6, ... , 1994
+                E_Fr(:,i1,i2)=0                           ! Initialize
+                E_Fi(:,i1,i2)=0                           ! Initialize
+                do 29 mP=-P1,P
+                    E_Fr(:,i1,i2)=E_Fr(:,i1,i2)+CC(mP)*tempr1(:,ii,i+mp)
+                    E_Fi(:,i1,i2)=E_Fi(:,i1,i2)+CC(mP)*tempi1(:,ii,i+mp)
+29              continue
+28          continue
+
+221     continue      ! Phi - Row loop
+
+        do 34 i=1,PLt(L-1)                        ! Theta - Column loop                                         i : 1, 2, 3, ... , 1995
+            do 35 ii=1,(PLp(L-1)-1),2                ! Phi - ODD Row loop                                       ii: 1, 3, 5, ... , 1993 b
+                E_Fr(:,ii+1,i)=0                           ! Initialize EVEN phi points                 (ii+1)  i1: 2, 4, 6, ... , 1994     
+                E_Fi(:,ii+1,i)=0                           ! Initialize EVEN phi points                 (i)     i2: 1, 2, 3, ... , 1995
+                do 32 mP=-P1,P                                                                      !           mp: -1, 0, 1, 2
+                    E_Fr(:,ii+1,i)=E_Fr(:,ii+1,i)+CC(mP)*E_Fr(:,ii+2*mP,i) ! Interpolation EVEN points  
+                    E_Fi(:,ii+1,i)=E_Fi(:,ii+1,i)+CC(mP)*E_Fi(:,ii+2*mP,i) ! Interpolation EVEN points
+32              continue
+35          continue       ! Phi - ODD Row loop
+34      continue       ! Theta - Column loop
+
+        do i=1,PLt(L-1)                          ! pattern lengt
+            do  ii=1,PLp(L-1)                          ! pattern length
+                E_F_1r(:,ii,i,ip)=E_Fr(:,ii,i)
+                E_F_1i(:,ii,i,ip)=E_Fi(:,ii,i)
+            enddo
+        enddo
+
+2110    continue        !subdomains
+
+    ! in this mode we save all outputs necessary for comparison to the results of a stand-alone 
+    ! unit-tester:
+    if( is_cmd_arg_present("--text_outputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if   
+
+    if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1) ) then
+        write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
+        call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), fileName)
+        
+        write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1i", L, ".arr",char(0)
+        call SaveArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), fileName)
+    end if
+   
+    return
 end
 
 subroutine iterative_4_phase(l,e_f_1r,e_f_1i,tempr,tempi)
-		USE config_obs
+        USE config_obs
 
-		IMPLICIT NONE
-		integer i1,i2
-		integer :: ip,io,ioo,ii,i,L
-		real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
-		real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
+        IMPLICIT NONE
+        integer i1,i2
+        integer :: ip,io,ioo,ii,i,L
+        real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
+        real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
 
-		real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
-		real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
-		real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fr
-		real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fi
-		integer :: mP
+        real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+        real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+        real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fr
+        real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fi
+        integer :: mP
 
-		e_f_1r=0
-		e_f_1i=0
+        e_f_1r=0
+        e_f_1i=0
         !call iterative_4_phase_host(p,p1,cc, 1, ipe(l) - ipb(l) + 1,plp(l),plt(l),plp(l-1),plt(l-1),e_f_1r,tempr)
         !call iterative_4_phase_host(p,p1,cc, 1, ipe(l) - ipb(l) + 1,plp(l),plt(l),plp(l-1),plt(l-1),e_f_1i,tempi)
 
-		return
+        return
 end
 
 
@@ -415,6 +608,7 @@ end subroutine
 subroutine iterative_5_phase(l,icolt,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi,dt10)
 USE config_obs
 USE UnitTestUtilsDecl
+
     IMPLICIT NONE
     integer :: ill,ill1,ill2
     integer ip1,ip2
@@ -425,7 +619,7 @@ USE UnitTestUtilsDecl
     real(wp) :: tempr(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
     real(wp) :: tempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
     real(wp) cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3)
-    real(wp) I_grid_rhat1(3,0:nl,2,PLp(0),PLt(0))
+    real(wp) I_grid_rhat1(3,PLp(0),PLt(0),0:nl,2)
     complex(wp) :: Expjk
     real(wp) :: scalF
     integer im1
@@ -440,17 +634,29 @@ USE UnitTestUtilsDecl
     real(WP) :: dt10
     integer ipb1(10000)
     integer ipe1(10000),lll
+    real(wp), dimension(:,:,:,:), allocatable :: tempr_t
+    real(wp), dimension(:,:,:,:), allocatable :: tempi_t
 
     character(len=128) :: fileName, val
-    integer elementSize
+    integer elementSize, req_serialize
     integer, dimension(:), allocatable :: dims
 
     integer :: temp_buffer(0:9)
+    real(wp) :: temp_rbuffer(0:9)
 
-    !call test_array_storage(e_f_1r, L)
+    allocate(tempr_t(3, plp(l-1), plt(l-1), (ipe(l) - ipb(l) + 1) / 4))
+    allocate(tempi_t(3, plp(l-1), plt(l-1), (ipe(l) - ipb(l) + 1) / 4))
    
+    req_serialize = is_serialize_stage(5)  
+ 
+    !call test_array_storage(e_f_1r, L)
+    if( is_cmd_arg_present("--text_inputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if   
     ! in this mode we save all inputs necessary for a stand-alone unit tester:     
-    if( is_cmd_arg_present("--save_inputs")) then
+    if( is_cmd_arg_present("--save_inputs").and.(req_serialize.eq.1) ) then
         ! ipb(l), ipe(l), iColt, plp(l-1), plt(l-1)
 
         write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
@@ -477,13 +683,24 @@ USE UnitTestUtilsDecl
         write (fileName, "(A8,I1,A4,A1)"), "data/ipe", L, ".arr",char(0)
         call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
 
-        temp_buffer(0) = plp(L)
+        temp_buffer(0) = plp(L-1)
+        temp_buffer(1) = plp(0)
         write (fileName, "(A8,I1,A4,A1)"), "data/plp", L, ".arr",char(0)
         call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
 
-        temp_buffer(0) = plt(L)
+        temp_buffer(0) = plt(L-1)
+        temp_buffer(1) = plt(0)
         write (fileName, "(A8,I1,A4,A1)"), "data/plt", L, ".arr",char(0)
         call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_buffer(0) = NL
+        write (fileName, "(A7,I1,A4,A1)"), "data/NL", L, ".arr",char(0)
+        call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
+
+        temp_rbuffer(0) = k0
+        print *, "writing value of k0: ", k0, temp_rbuffer(0) 
+        write (fileName, "(A7,I1,A4,A1)"), "data/k0", L, ".arr",char(0)
+        call SaveArray(temp_rbuffer, shape(temp_rbuffer), size(shape(temp_rbuffer)), fileName)
     end if
 
     if(is_cmd_arg_present("--test_inputs")) then
@@ -522,9 +739,9 @@ USE UnitTestUtilsDecl
 !$acc loop vector 
                 do ip1=1,4
                     ip=ipb(l)+(ill-1)*4+ip1-1
-                    scalF=      I_grid_rhat1(1,l-1,icolt,ii,i)*cen_pat_ccar_ip1(1,l,ip)
-                    scalF=scalF+I_grid_rhat1(2,l-1,icolt,ii,i)*cen_pat_ccar_ip1(2,l,ip)
-                    scalF=scalF+I_grid_rhat1(3,l-1,icolt,ii,i)*cen_pat_ccar_ip1(3,l,ip)
+                    scalF=      I_grid_rhat1(1,ii,i,l-1,icolt)*cen_pat_ccar_ip1(1,l,ip)
+                    scalF=scalF+I_grid_rhat1(2,ii,i,l-1,icolt)*cen_pat_ccar_ip1(2,l,ip)
+                    scalF=scalF+I_grid_rhat1(3,ii,i,l-1,icolt)*cen_pat_ccar_ip1(3,l,ip)
                     scalF=k0*scalF
 
                     Expjk_r=COS(scalF)
@@ -543,6 +760,10 @@ USE UnitTestUtilsDecl
                     temp_i1=e_f_1_r1*expjk_i+e_f_1_i1*expjk_r
                     temp_i2=e_f_1_r2*expjk_i+e_f_1_i2*expjk_r
                     temp_i3=e_f_1_r3*expjk_i+e_f_1_i3*expjk_r
+                    !temp_r1 = cen_pat_ccar_ip1(1, l, ip)
+                    !temp_r2 = cen_pat_ccar_ip1(2, l, ip)
+                    !temp_r3 = cen_pat_ccar_ip1(3, l, ip)
+
               
                     tempr1=tempr1+temp_r1 ! pattern phase compensated
                     tempr2=tempr2+temp_r2 ! pattern phase compensated
@@ -550,6 +771,9 @@ USE UnitTestUtilsDecl
                     tempi1=tempi1+temp_i1 ! pattern phase compensated
                     tempi2=tempi2+temp_i2 ! pattern phase compensated
                     tempi3=tempi3+temp_i3 ! pattern phase compensated
+                    !tempi1 = I_grid_rhat1(1,ii,i,l-1,icolt) ! pattern phase compensated
+                    !tempi2 = I_grid_rhat1(2,ii,i,l-1,icolt) ! pattern phase compensated
+                    !tempi3 = I_grid_rhat1(3,ii,i,l-1,icolt) ! pattern phase compensated
                 enddo
               
                 tempr(1,ill,ii,i)=tempr1
@@ -558,6 +782,13 @@ USE UnitTestUtilsDecl
                 tempi(1,ill,ii,i)=tempi1
                 tempi(2,ill,ii,i)=tempi2
                 tempi(3,ill,ii,i)=tempi3
+              
+                tempr_t(1,ii,i,ill)=tempr1
+                tempr_t(2,ii,i,ill)=tempr2
+                tempr_t(3,ii,i,ill)=tempr3
+                tempi_t(1,ii,i,ill)=tempi1
+                tempi_t(2,ii,i,ill)=tempi2
+                tempi_t(3,ii,i,ill)=tempi3
 
 33          continue
 25      continue
@@ -567,16 +798,31 @@ USE UnitTestUtilsDecl
 
     CALL CPU_TIME(T1)
     dt10=t1-t0
-
+    print *, 'TIMING: aggregation time for level', L, ' was ', dt10, 'sec'
     ! in this mode we save all outputs necessary for comparison to the results of a stand-alone 
     ! unit-tester:
-    if( is_cmd_arg_present("--save_outputs")) then
+    if( is_cmd_arg_present("--text_outputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if   
+
+    if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)) then
         write (fileName, "(A10,I1,A4,A1)"), "data/tempr", L, ".arr",char(0)
         call SaveArray(tempr, shape(tempr), size(shape(tempr)), fileName)
         
         write (fileName, "(A10,I1,A4,A1)"), "data/tempi", L, ".arr",char(0)
         call SaveArray(tempi, shape(tempi), size(shape(tempi)), fileName)
+        
+        write (fileName, "(A12,I1,A4,A1)"), "data/tempr_t", L, ".arr",char(0)
+        call SaveArray(tempr_t, shape(tempr_t), size(shape(tempr_t)), fileName)
+        
+        write (fileName, "(A12,I1,A4,A1)"), "data/tempi_t", L, ".arr",char(0)
+        call SaveArray(tempi_t, shape(tempi_t), size(shape(tempi_t)), fileName)
     end if
+   
+    deallocate(tempr_t)
+    deallocate(tempi_t)    
 
     return
 
@@ -606,18 +852,18 @@ integer ind(1000000)
         else
         ill=float(ip1)/4.+0.8
         endif
-	ind(ip)=ill
-	enddo
+    ind(ip)=ill
+    enddo
 !$acc update host(tempr,tempi)
 
-	!isize=3*((ipe(l)-ipb(l)+1)/4)*plp(l-1)*plt(l-1)
-	!call copy_cuda2host(tempr,hosttempr,isize)
-	!call copy_cuda2host(tempi,hosttempi,isize)
+    !isize=3*((ipe(l)-ipb(l)+1)/4)*plp(l-1)*plt(l-1)
+    !call copy_cuda2host(tempr,hosttempr,isize)
+    !call copy_cuda2host(tempi,hosttempi,isize)
 !!$acc kernels present(tempr,tempi) private(ucar)
 !!$acc region present(tempr,tempi)
           do ip=ipb(L),ipe(L)
           ioo=(iL(ip)-ipb(L-1))*PL(L-1)          ! offset index for L-1 level parent patch (large patch)
-	  ill=ind(ip)
+      ill=ind(ip)
            do  ii=1,PLp(L-1)                          ! pattern length
             do  i=1,PLt(L-1)                          ! pattern lengt
           !Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=cmplx(hosttempr(:,ill,ii,i),hosttempi(:,ill,ii,i),wp)
@@ -630,19 +876,19 @@ integer ind(1000000)
 !!$acc end region
 
 
-	return
-	end
-	subroutine copy_cuda2host(a_cuda,a_host,n)
+    return
+    end
+    subroutine copy_cuda2host(a_cuda,a_host,n)
         IMPLICIT NONE
-	real*8 :: a_cuda(n)
-	real*8 :: a_host(n)
+    real*8 :: a_cuda(n)
+    real*8 :: a_host(n)
         integer n
 
 !$acc data copyout(a_cuda)
-	a_host=a_cuda
+    a_host=a_cuda
 !$acc end data 
-	return
-	end
+    return
+    end
 
 end module iterative_modules
 
@@ -683,7 +929,7 @@ real(WP) :: ddt,ddt10
 real(WP) :: dtl(5,20)
 
      ALLOCATE(cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3))
-     ALLOCATE(I_grid_rhat1(3,0:nl,2,PLp(0),PLt(0)))
+     ALLOCATE(I_grid_rhat1(3,PLp(0),PLt(0),0:nl,2))
 
 !      icol=1 
 !      I_grid_rhat=vect3(0._wp,0._wp,0._wp)
@@ -702,10 +948,10 @@ real(WP) :: dtl(5,20)
 
 ! allocating maximal size for temp array
 
-	  !isize=140000000/2
-	  !isize=100000000/2
-	  isize=300000000/2
-	  !isize=1000000/2
+      !isize=140000000/2
+      !isize=100000000/2
+      isize=300000000/2
+      !isize=1000000/2
 CALL CPU_TIME(T0)
           ALLOCATE(tempr(3,isize))
           ALLOCATE(tempi(3,isize))
@@ -715,20 +961,20 @@ CALL CPU_TIME(T0)
           ALLOCATE(e_f_1i(3,isize))
           ALLOCATE(e_f_temp(3,isize))
 
-	icol=1
+    icol=1
 CALL CPU_TIME(T1)
-	print*,' time for allocation:',t1-t0
+    print*,' time for allocation:',t1-t0
 CALL CPU_TIME(T0)
 !$acc data create(tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
           call gen_coeff(I_grid_rhat1,cen_pat_ccar_ip1)
 CALL CPU_TIME(T1)
-	print*,' time for gen_coeff:',t1-t0
+    print*,' time for gen_coeff:',t1-t0
 CALL CPU_TIME(T0)
-	call iterative_0_phase(nl,icol,tempr,tempi)
+    call iterative_0_phase(nl,icol,tempr,tempi)
 CALL CPU_TIME(T1)
-	print*,' time for phase_0:',t1-t0
+    print*,' time for phase_0:',t1-t0
 
-!	print*,' here is in iter....'
+!   print*,' here is in iter....'
 !!$acc data create(tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
       do 20 L=NL,1,(-1)                        ! for all Levels
        PRINT *,'L=',L
@@ -755,18 +1001,18 @@ CALL CPU_TIME(T1)
 !        I_grid_rhat1(1,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%xx
 !        I_grid_rhat1(2,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%yy
 !        I_grid_rhat1(3,icolt,ii,i)=I_grid_rhat(icolt,ii,i)%zz
-!	enddo
-!	enddo
+!   enddo
+!   enddo
 !          do ip=ipb(L),ipe(L)
 !          cen_pat_ccar_ip1(1,ip)=cen_pat_ccar_ip(ip)%xx
 !          cen_pat_ccar_ip1(2,ip)=cen_pat_ccar_ip(ip)%yy
 !          cen_pat_ccar_ip1(3,ip)=cen_pat_ccar_ip(ip)%zz
-!	  enddo
+!     enddo
 !!$acc end kernels
 
 CALL CPU_TIME(T1)
 !!$acc update  device (tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
-	call iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,tempr,tempi)
+    call iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,tempr,tempi)
 CALL CPU_TIME(T2)
 !!-----------------------------------------------------------------------------------------------------
 !$acc host_data use_device(tempr,tempi,e_f_1r,e_f_1i,e_f_temp)
@@ -777,40 +1023,40 @@ CALL CPU_TIME(T2)
 !!-----------------------------------------------------------------------------------------------------
 !$acc end host_data
 CALL CPU_TIME(T5)
-	call iterative_5_phase(l,icolt,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi,ddt)
+    call iterative_5_phase(l,icolt,I_grid_rhat1,cen_pat_ccar_ip1,e_f_1r,e_f_1i,tempr,tempi,ddt)
 !!$acc update self(tempr,tempi)
 CALL CPU_TIME(T6)
 
-	!e_f_1r=0
-	!e_f_1i=0
+    !e_f_1r=0
+    !e_f_1i=0
 
         icol=icolt 
-	dt21=dt21+t2-t1
-	dt54=dt54+t5-t2
-	dt65=dt65+t6-t5
-	dtl(1,l)=t2-t1
-	dtl(2,l)=t5-t2
-	dtl(3,l)=t6-t5
+    dt21=dt21+t2-t1
+    dt54=dt54+t5-t2
+    dt65=dt65+t6-t5
+    dtl(1,l)=t2-t1
+    dtl(2,l)=t5-t2
+    dtl(3,l)=t6-t5
 
    20 continue          !levels
 !!$acc update host(tempr,tempi)
 !!$acc update self(tempr)
 !!$acc update self(tempi)
 !!$acc end data
-	l=1
-	!call iterative_6_phase(l,icolt,tempr,tempi,hosttempr,hosttempi)
+    l=1
+    !call iterative_6_phase(l,icolt,tempr,tempi,hosttempr,hosttempi)
 !!$acc data delete(e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
-	call iterative_6_phase(l,icolt,tempr,tempi)
+    call iterative_6_phase(l,icolt,tempr,tempi)
 !$acc end data
 print*,' in subroutine phase1 =',dt21
 print*,' in subroutine phase4 =',dt54
 print*,' in subroutine phase5 =',dt65
 print*,'       phases  phase1  phase2   phase3'
 print*,'  L     '
-	do l=nl,1,-1
+    do l=nl,1,-1
 print 111,l,(dtl(ii,l),ii=1,3)      
-111	format(' ',i3,4x,5(f5.2,3x))
-	enddo
+111 format(' ',i3,4x,5(f5.2,3x))
+    enddo
 END SUBROUTINE iterative_interp
 
 
