@@ -140,6 +140,11 @@ IMPLICIT NONE
 
     integer :: temp_buffer(0:9)
     real(wp) :: temp_rbuffer(0:9)
+	
+	integer :: rc
+	integer :: GetDeviceArray
+	integer :: SetDeviceArray
+    integer*8 :: d_I_grid_rhat1, d_tempr, d_tempi, d_tempr_out, d_tempi_out, d_cen_pat_ccar_ip1
    
     req_serialize = is_serialize_stage(1)  
  
@@ -196,53 +201,120 @@ IMPLICIT NONE
         write (fileName, "(A7,I1,A4,A1)"), "data/k0", L, ".arr",char(0)
         call SaveArray(temp_rbuffer, shape(temp_rbuffer), size(shape(temp_rbuffer)), fileName)
     end if
+    
+    if(is_cmd_arg_present("--gpu1")) then
+        d_tempr = 0
+        d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
+        print *, 'received device array pointer: ', d_tempr
+        print *, 'SetDeviceArray() called for tempr: ', loc(tempr)
+        rc = SetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
+        print *, 'SetDeviceArray() returned: ', rc
 
-!!$acc kernels loop collapse(3) 
-!!$acc region
-!!$acc kernels present(tempr,tempi,I_grid_rhat1,cen_pat_ccar_ip1)
-!$acc kernels present(tempr,tempi,I_grid_rhat1,cen_pat_ccar_ip1)
-    do 21 ip=ipb(l),ipe(l)                 ! for all L level patches (small patches)
-        do 22 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
-            do 26 i=1,PLt(L)                    ! pattern length theta, coarse (L level)
-                scalC=      I_grid_rhat1(1,ii,i,l,icol)*cen_pat_ccar_ip1(1,l,ip)
-                scalC=scalC+I_grid_rhat1(2,ii,i,l,icol)*cen_pat_ccar_ip1(2,l,ip)
-                scalC=scalC+I_grid_rhat1(3,ii,i,l,icol)*cen_pat_ccar_ip1(3,l,ip)
-                scalC=k0*scalC
+        d_tempi = 0
+        d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
+        print *, 'received device array pointer: ', d_tempi
+        print *, 'SetDeviceArray() called for tempi: ', loc(tempi)
+        rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
+        print *, 'SetDeviceArray() returned: ', rc
 
-                Expjk_r=COS(scalC)
-                Expjk_i=-SIN(scalC)
-                tempr1=tempr(1,ip,ii,i)
-                tempr2=tempr(2,ip,ii,i)
-                tempr3=tempr(3,ip,ii,i)
-                tempi1=tempi(1,ip,ii,i)
-                tempi2=tempi(2,ip,ii,i)
-                tempi3=tempi(3,ip,ii,i)
-                tempexp_r1=tempr1*expjk_r-tempi1*expjk_i
-                tempexp_r2=tempr2*expjk_r-tempi2*expjk_i
-                tempexp_r3=tempr3*expjk_r-tempi3*expjk_i
-                tempexp_i1=tempr1*expjk_i+tempi1*expjk_r
-                tempexp_i2=tempr2*expjk_i+tempi2*expjk_r
-                tempexp_i3=tempr3*expjk_i+tempi3*expjk_r
-                tempr(1,ip,ii,i)=tempexp_r1
-                tempr(2,ip,ii,i)=tempexp_r2
-                tempr(3,ip,ii,i)=tempexp_r3
-                tempi(1,ip,ii,i)=tempexp_i1
-                tempi(2,ip,ii,i)=tempexp_i2
-                tempi(3,ip,ii,i)=tempexp_i3
+        d_cen_pat_ccar_ip1 = 0
+        d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)))
+        print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
+        print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
+        rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
+        print *, 'SetDeviceArray() returned: ', rc
+
+        d_I_grid_rhat1 = 0
+        d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)))
+        print *, 'received device array pointer: ', d_I_grid_rhat1
+        print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
+        rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
+        print *, 'SetDeviceArray() returned: ', rc
+
+        write (*, 1010) d_tempr
+        write (*, 1010) d_tempi
+        write (*, 1010) d_cen_pat_ccar_ip1
+        write (*, 1010) d_I_grid_rhat1 
+        write (*, 1010) d_tempr_out
+        write (*, 1010) d_tempi_out
+        print *, ipb(L)
+        print *, ipe(L)
+        print *, plp(L)
+        print *, plt(L)
+        print *, plp(0)
+        print *, plt(0)
+        print *, iCol
+        print *, NL
+        print *, k0
+
+        1010 FORMAT (Z16)
+
+        call phase_removal(d_tempr, d_tempi, d_cen_pat_ccar_ip1, d_I_grid_rhat1, ipb(L), ipe(L), plp(L), plt(L), plp(0), plt(0), iCol, L, NL, k0)
+
+        print *, 'GetDeviceArray() called for dst: ', loc(tempr)
+        rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
+        print *, 'GetDeviceArray() returned: ', rc
+
+        print *, 'GetDeviceArray() called for dst: ', loc(tempi)
+        rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
+        print *, 'GetDeviceArray() returned: ', rc
+        
+        call RemoveDeviceArray(d_tempr);
+        print *, 'RemoveDeviceArray() returned: ', rc
+        call RemoveDeviceArray(d_tempi);
+        print *, 'RemoveDeviceArray() returned: ', rc
+        call RemoveDeviceArray(d_cen_pat_ccar_ip1);
+        print *, 'RemoveDeviceArray() returned: ', rc
+        call RemoveDeviceArray(d_I_grid_rhat1);
+        print *, 'RemoveDeviceArray() returned: ', rc
+    else
+        !!$acc kernels loop collapse(3) 
+        !!$acc region
+        !!$acc kernels present(tempr,tempi,I_grid_rhat1,cen_pat_ccar_ip1)
+        !$acc kernels present(tempr,tempi,I_grid_rhat1,cen_pat_ccar_ip1)
+        do 21 ip=ipb(l),ipe(l)                 ! for all L level patches (small patches)
+            do 22 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
+                do 26 i=1,PLt(L)                    ! pattern length theta, coarse (L level)
+                    scalC=      I_grid_rhat1(1,ii,i,l,icol)*cen_pat_ccar_ip1(1,l,ip)
+                    scalC=scalC+I_grid_rhat1(2,ii,i,l,icol)*cen_pat_ccar_ip1(2,l,ip)
+                    scalC=scalC+I_grid_rhat1(3,ii,i,l,icol)*cen_pat_ccar_ip1(3,l,ip)
+                    scalC=k0*scalC
+
+                    Expjk_r=COS(scalC)
+                    Expjk_i=-SIN(scalC)
+                    tempr1=tempr(1,ip,ii,i)
+                    tempr2=tempr(2,ip,ii,i)
+                    tempr3=tempr(3,ip,ii,i)
+                    tempi1=tempi(1,ip,ii,i)
+                    tempi2=tempi(2,ip,ii,i)
+                    tempi3=tempi(3,ip,ii,i)
+                    tempexp_r1=tempr1*expjk_r-tempi1*expjk_i
+                    tempexp_r2=tempr2*expjk_r-tempi2*expjk_i
+                    tempexp_r3=tempr3*expjk_r-tempi3*expjk_i
+                    tempexp_i1=tempr1*expjk_i+tempi1*expjk_r
+                    tempexp_i2=tempr2*expjk_i+tempi2*expjk_r
+                    tempexp_i3=tempr3*expjk_i+tempi3*expjk_r
+                    tempr(1,ip,ii,i)=tempexp_r1
+                    tempr(2,ip,ii,i)=tempexp_r2
+                    tempr(3,ip,ii,i)=tempexp_r3
+                    tempi(1,ip,ii,i)=tempexp_i1
+                    tempi(2,ip,ii,i)=tempexp_i2
+                    tempi(3,ip,ii,i)=tempexp_i3
 
 
-                !tempr(1,ip,ii,i) = I_grid_rhat1(1,ii,i,l,icol)
-                !tempr(2,ip,ii,i) = I_grid_rhat1(2,ii,i,l,icol)
-                !tempr(3,ip,ii,i) = I_grid_rhat1(3,ii,i,l,icol)
+                    !tempr(1,ip,ii,i) = I_grid_rhat1(1,ii,i,l,icol)
+                    !tempr(2,ip,ii,i) = I_grid_rhat1(2,ii,i,l,icol)
+                    !tempr(3,ip,ii,i) = I_grid_rhat1(3,ii,i,l,icol)
 
-                !tempi(1,ip,ii,i) = cen_pat_ccar_ip1(1,l,ip)
-                !tempi(2,ip,ii,i) = cen_pat_ccar_ip1(2,l,ip)
-                !tempi(3,ip,ii,i) = cen_pat_ccar_ip1(3,l,ip)
-26          continue
-22      continue
-21  continue
-!!$acc end region
-!$acc end kernels
+                    !tempi(1,ip,ii,i) = cen_pat_ccar_ip1(1,l,ip)
+                    !tempi(2,ip,ii,i) = cen_pat_ccar_ip1(2,l,ip)
+                    !tempi(3,ip,ii,i) = cen_pat_ccar_ip1(3,l,ip)
+    26          continue
+    22      continue
+    21  continue
+    !!$acc end region
+    !$acc end kernels
+    end if
 
     if( is_cmd_arg_present("--text_outputs") ) then
         call SetTextMode(1)
