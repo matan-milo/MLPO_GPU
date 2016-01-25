@@ -37,6 +37,8 @@ integer :: Nsubdiv23_phi,Nsubdiv23_theta
 
 character(len=128), dimension(:), allocatable :: cmdArgs
 
+integer*8 :: d_I_grid_rhat1, d_cen_pat_ccar_ip1, d_tempr, d_tempi, d_e_f_1r, d_e_f_1i
+
 INTERFACE def_config_obs
  MODULE PROCEDURE def_config_obs
 END INTERFACE 

@@ -18,6 +18,9 @@ REAL(wp) cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3)
 REAL(wp),DIMENSION(:,:,:,:,:), allocatable  :: I_grid_rhat1_t
 REAL(wp),DIMENSION(:,:,:), allocatable  :: cen_pat_ccar_ip1_t
 
+integer :: SetDeviceArray
+integer :: rc
+
      ALLOCATE(cen_pat_ccar_ip1_t(3,nl,1:(4**(NL+1)-1)/3))
      ALLOCATE(I_grid_rhat1_t(3,PLp(0),PLt(0),0:nl,2))
 
@@ -79,6 +82,20 @@ cen_pat_ccar_ip1=cen_pat_ccar_ip1_t
 !!$acc kernels 
 !!$acc end kernels
     
+
+	d_cen_pat_ccar_ip1 = 0
+    d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)))
+    print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
+    print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
+    rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
+    print *, 'SetDeviceArray() returned: ', rc
+
+    d_I_grid_rhat1 = 0
+    d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)))
+    print *, 'received device array pointer: ', d_I_grid_rhat1
+    print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
+    rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
+    print *, 'SetDeviceArray() returned: ', rc
 
 return
 END SUBROUTINE gen_coeff
@@ -144,7 +161,6 @@ IMPLICIT NONE
 	integer :: rc
 	integer :: GetDeviceArray
 	integer :: SetDeviceArray
-    integer*8 :: d_I_grid_rhat1, d_tempr, d_tempi, d_tempr_out, d_tempi_out, d_cen_pat_ccar_ip1
    
     req_serialize = is_serialize_stage(1)  
  
@@ -217,26 +233,10 @@ IMPLICIT NONE
         rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
         print *, 'SetDeviceArray() returned: ', rc
 
-        d_cen_pat_ccar_ip1 = 0
-        d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)))
-        print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
-        print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
-        rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
-        print *, 'SetDeviceArray() returned: ', rc
-
-        d_I_grid_rhat1 = 0
-        d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)))
-        print *, 'received device array pointer: ', d_I_grid_rhat1
-        print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
-        rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
-        print *, 'SetDeviceArray() returned: ', rc
-
         write (*, 1010) d_tempr
         write (*, 1010) d_tempi
         write (*, 1010) d_cen_pat_ccar_ip1
         write (*, 1010) d_I_grid_rhat1 
-        write (*, 1010) d_tempr_out
-        write (*, 1010) d_tempi_out
         print *, ipb(L)
         print *, ipe(L)
         print *, plp(L)
@@ -263,10 +263,6 @@ IMPLICIT NONE
 			call RemoveDeviceArray(d_tempr);
 			print *, 'RemoveDeviceArray() returned: ', rc
 			call RemoveDeviceArray(d_tempi);
-			print *, 'RemoveDeviceArray() returned: ', rc
-			call RemoveDeviceArray(d_cen_pat_ccar_ip1);
-			print *, 'RemoveDeviceArray() returned: ', rc
-			call RemoveDeviceArray(d_I_grid_rhat1);
 			print *, 'RemoveDeviceArray() returned: ', rc
 		end if
     else
@@ -379,7 +375,7 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
     integer :: temp_buffer(0:9)
     real(wp) :: temp_rbuffer(0:9)
 
-	integer*8 :: d_tempr, d_tempi, d_e_f_1r, d_e_f_1i, d_e_f_1r_out, d_e_f_1i_out
+	integer*8 :: d_e_f_1r_in, d_e_f_1i_in, d_e_f_1r_out, d_e_f_1i_out
 	integer, allocatable :: dims(:)
 	integer :: rc, tile_size, thread_factor
 	integer :: GetDeviceArray
@@ -472,13 +468,13 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
 		dims = shape(e_f_1r)
 		!dims(4) = dims(4) + 2
 
-		d_e_f_1r = 0
-		d_e_f_1r = AddDeviceArray(dims, size(dims))
-		print *, 'received device array pointer: ', d_e_f_1r
+		d_e_f_1r_in = 0
+		d_e_f_1r_in = AddDeviceArray(dims, size(dims))
+		print *, 'received device array pointer: ', d_e_f_1r_in
 
-		d_e_f_1i = 0
-		d_e_f_1i = AddDeviceArray(dims, size(dims))
-		print *, 'received device array pointer: ', d_e_f_1i
+		d_e_f_1i_in = 0
+		d_e_f_1i_in = AddDeviceArray(dims, size(dims))
+		print *, 'received device array pointer: ', d_e_f_1i_in
 
 		d_e_f_1r_out = 0
 		d_e_f_1r_out = AddDeviceArray(dims, size(dims))
@@ -490,8 +486,8 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
 
 		write (*, 1010) d_tempr
 		write (*, 1010) d_tempi
-		write (*, 1010) d_e_f_1r
-		write (*, 1010) d_e_f_1i
+		write (*, 1010) d_e_f_1r_in
+		write (*, 1010) d_e_f_1i_in
 		write (*, 1010) d_e_f_1r_out
 		write (*, 1010) d_e_f_1i_out
 		print *, P
@@ -508,11 +504,14 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
 
 		1010 FORMAT (Z16)
 
-		call iterative_4_phase_host_rt(d_tempr, d_e_f_1r_out, d_e_f_1r, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
-		call iterative_4_phase_host_rt(d_tempi, d_e_f_1i_out, d_e_f_1i, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
+		call iterative_4_phase_host_rt(d_tempr, d_e_f_1r_out, d_e_f_1r_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
+		call iterative_4_phase_host_rt(d_tempi, d_e_f_1i_out, d_e_f_1i_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
 		
-		call RemoveDeviceArray(d_e_f_1r)
-		call RemoveDeviceArray(d_e_f_1i)
+		d_e_f_1r = d_e_f_1r_out
+		d_e_f_1i = d_e_f_1i_out
+		
+		call RemoveDeviceArray(d_e_f_1r_in)
+		call RemoveDeviceArray(d_e_f_1i_in)
 		if( is_cmd_arg_present("gpu5").eqv..FALSE.) then
 			call RemoveDeviceArray(d_tempr)
 			call RemoveDeviceArray(d_tempi)
@@ -1004,6 +1003,7 @@ real(wp) :: tempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
 integer ill,ill1,ill2
 integer isize,istat
 integer ind(1000000)
+integer rc
 
         do ip=ipb(L),ipe(L)
         ip1=ip-ipb(l)+1
@@ -1035,10 +1035,15 @@ integer ind(1000000)
 !!$acc end kernels 
 !!$acc end region
 
+	call RemoveDeviceArray(d_cen_pat_ccar_ip1);
+	print *, 'RemoveDeviceArray() returned: ', rc
+	call RemoveDeviceArray(d_I_grid_rhat1);
+	print *, 'RemoveDeviceArray() returned: ', rc
 
-    return
-    end
-    subroutine copy_cuda2host(a_cuda,a_host,n)
+return
+end
+
+subroutine copy_cuda2host(a_cuda,a_host,n)
         IMPLICIT NONE
     real*8 :: a_cuda(n)
     real*8 :: a_host(n)
@@ -1047,6 +1052,7 @@ integer ind(1000000)
 !$acc data copyout(a_cuda)
     a_host=a_cuda
 !$acc end data 
+
     return
     end
 
