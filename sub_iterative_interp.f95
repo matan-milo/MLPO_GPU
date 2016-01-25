@@ -251,22 +251,24 @@ IMPLICIT NONE
 
         call phase_removal(d_tempr, d_tempi, d_cen_pat_ccar_ip1, d_I_grid_rhat1, ipb(L), ipe(L), plp(L), plt(L), plp(0), plt(0), iCol, L, NL, k0)
 
-        print *, 'GetDeviceArray() called for dst: ', loc(tempr)
-        rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
-        print *, 'GetDeviceArray() returned: ', rc
+		if( is_cmd_arg_present("--gpu4").eqv..FALSE. ) then
+			print *, 'GetDeviceArray() called for dst: ', loc(tempr)
+			rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
+			print *, 'GetDeviceArray() returned: ', rc
 
-        print *, 'GetDeviceArray() called for dst: ', loc(tempi)
-        rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
-        print *, 'GetDeviceArray() returned: ', rc
-        
-        call RemoveDeviceArray(d_tempr);
-        print *, 'RemoveDeviceArray() returned: ', rc
-        call RemoveDeviceArray(d_tempi);
-        print *, 'RemoveDeviceArray() returned: ', rc
-        call RemoveDeviceArray(d_cen_pat_ccar_ip1);
-        print *, 'RemoveDeviceArray() returned: ', rc
-        call RemoveDeviceArray(d_I_grid_rhat1);
-        print *, 'RemoveDeviceArray() returned: ', rc
+			print *, 'GetDeviceArray() called for dst: ', loc(tempi)
+			rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
+			print *, 'GetDeviceArray() returned: ', rc
+			
+			call RemoveDeviceArray(d_tempr);
+			print *, 'RemoveDeviceArray() returned: ', rc
+			call RemoveDeviceArray(d_tempi);
+			print *, 'RemoveDeviceArray() returned: ', rc
+			call RemoveDeviceArray(d_cen_pat_ccar_ip1);
+			print *, 'RemoveDeviceArray() returned: ', rc
+			call RemoveDeviceArray(d_I_grid_rhat1);
+			print *, 'RemoveDeviceArray() returned: ', rc
+		end if
     else
         !!$acc kernels loop collapse(3) 
         !!$acc region
@@ -316,7 +318,7 @@ IMPLICIT NONE
     !$acc end kernels
     end if
 
-    if( is_cmd_arg_present("--text_outputs") ) then
+    if( is_cmd_arg_present("--text_outputs").and.(is_cmd_arg_present("--gpu4").eqv..FALSE.) ) then
         call SetTextMode(1)
     else
         call SetTextMode(0)
@@ -365,8 +367,8 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
     real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
     real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
 
-    real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
-    real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):ipe(l))
+    real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):(ipe(l) + 1))
+    real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):(ipe(l) + 1))
     real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fr
     real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fi
     real(wp) tempr1(3,20000,20000)
@@ -377,6 +379,12 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
     integer :: temp_buffer(0:9)
     real(wp) :: temp_rbuffer(0:9)
 
+	integer*8 :: d_tempr, d_tempi, d_e_f_1r, d_e_f_1i, d_e_f_1r_out, d_e_f_1i_out
+	integer, allocatable :: dims(:)
+	integer :: rc, tile_size, thread_factor
+	integer :: GetDeviceArray
+	integer :: SetDeviceArray
+	
 
     !call read_cmd_line()
 
@@ -441,61 +449,141 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
         write (fileName, "(A18,I1,A4,A1)"), "data/thread_factor", L, ".arr",char(0)
         call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
     end if
+	if( is_cmd_arg_present("--gpu4") ) then
+		if(is_cmd_arg_present("--gpu1").eqv..FALSE.) then
+			d_tempr = 0
+			d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
+			print *, 'received device array pointer: ', d_tempr
+			print *, 'SetDeviceArray() called for tempr: ', loc(tempr)
+			rc = SetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
+			print *, 'SetDeviceArray() returned: ', rc
 
-    e_f_1r=0
-    e_f_1i=0
-    do 2110 ip=ipb(L),ipe(L)                  ! for all L level patches (small patches)
-        do  ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
-            do  i=1,PLt(L)                      ! pattern length phi, coarse (L level)
-                tempr1(:,ii,i)=tempr(:,ip,ii,i)
-                tempi1(:,ii,i)=tempi(:,ip,ii,i)
-            enddo
-        enddo
+			d_tempi = 0
+			d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
+			print *, 'received device array pointer: ', d_tempi
+			print *, 'SetDeviceArray() called for tempi: ', loc(tempi)
+			rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
+			print *, 'SetDeviceArray() returned: ', rc
+		end if
+		
+		tile_size = 16
+		thread_factor = 8
 
-        ! in transition from level L to L-1, the grid dimensions change as foolows:
-        ! PLp(L-1) = ((PLp(L) * 2) - 5)
-        ! can we depend on this?
-                                                                                                                
-                                                                                                                    ! indexing examples following for PLp = 1000 ,PLt = 1000:
-        do 221 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)                          ii: 1, 2, 3, ... , 1000
-            i1=(ii-P1)*2-1                          ! Corresponding row, level L-1 (phi, fine)                  i1: -1, 1, 3, ... , 1997 --- correct? according to this, it crosses the next level bounds (see above) 
-            do 27 i=(P1+1),(PLt(L)-P1)              ! along theta column, coarse                                i : 2, 3, 4, ... , 999
-                i2=(i-P1)*2-1                          ! Corresponding column, level L-1 (theta, fine, odd)     i2: 1, 3, 5, ..., 1995
-                E_Fr(:,i1,i2)=tempr1(:,ii,i)! No Interpolation ODD points
-                E_Fi(:,i1,i2)=tempi1(:,ii,i)! No Interpolation ODD points
-    27      continue
+		dims = shape(e_f_1r)
+		!dims(4) = dims(4) + 2
 
-            do 28 i=(P1+1),(PLt(L)-P1-1)            ! along theta,coarse (L level)                              i : 2, 3, 4, ... , 998
-                i2=(i-P1)*2                            ! along theta,fine, even columns                         i2: 2, 4, 6, ... , 1994
-                E_Fr(:,i1,i2)=0                           ! Initialize
-                E_Fi(:,i1,i2)=0                           ! Initialize
-                do 29 mP=-P1,P
-                    E_Fr(:,i1,i2)=E_Fr(:,i1,i2)+CC(mP)*tempr1(:,ii,i+mp)
-                    E_Fi(:,i1,i2)=E_Fi(:,i1,i2)+CC(mP)*tempi1(:,ii,i+mp)
-29              continue
-28          continue
+		d_e_f_1r = 0
+		d_e_f_1r = AddDeviceArray(dims, size(dims))
+		print *, 'received device array pointer: ', d_e_f_1r
 
-221     continue      ! Phi - Row loop
+		d_e_f_1i = 0
+		d_e_f_1i = AddDeviceArray(dims, size(dims))
+		print *, 'received device array pointer: ', d_e_f_1i
 
-        do 34 i=1,PLt(L-1)                        ! Theta - Column loop                                         i : 1, 2, 3, ... , 1995
-            do 35 ii=1,(PLp(L-1)-1),2                ! Phi - ODD Row loop                                       ii: 1, 3, 5, ... , 1993 b
-                E_Fr(:,ii+1,i)=0                           ! Initialize EVEN phi points                 (ii+1)  i1: 2, 4, 6, ... , 1994     
-                E_Fi(:,ii+1,i)=0                           ! Initialize EVEN phi points                 (i)     i2: 1, 2, 3, ... , 1995
-                do 32 mP=-P1,P                                                                      !           mp: -1, 0, 1, 2
-                    E_Fr(:,ii+1,i)=E_Fr(:,ii+1,i)+CC(mP)*E_Fr(:,ii+2*mP,i) ! Interpolation EVEN points  
-                    E_Fi(:,ii+1,i)=E_Fi(:,ii+1,i)+CC(mP)*E_Fi(:,ii+2*mP,i) ! Interpolation EVEN points
-32              continue
-35          continue       ! Phi - ODD Row loop
-34      continue       ! Theta - Column loop
+		d_e_f_1r_out = 0
+		d_e_f_1r_out = AddDeviceArray(dims, size(dims))
+		print *, 'received device array pointer: ', d_e_f_1r_out		
 
-        do i=1,PLt(L-1)                          ! pattern lengt
-            do  ii=1,PLp(L-1)                          ! pattern length
-                E_F_1r(:,ii,i,ip)=E_Fr(:,ii,i)
-                E_F_1i(:,ii,i,ip)=E_Fi(:,ii,i)
-            enddo
-        enddo
+		d_e_f_1i_out = 0
+		d_e_f_1i_out = AddDeviceArray(dims, size(dims))
+		print *, 'received device array pointer: ', d_e_f_1i_out		
+
+		write (*, 1010) d_tempr
+		write (*, 1010) d_tempi
+		write (*, 1010) d_e_f_1r
+		write (*, 1010) d_e_f_1i
+		write (*, 1010) d_e_f_1r_out
+		write (*, 1010) d_e_f_1i_out
+		print *, P
+		print *, P1
+		print *, ipb(L)
+		print *, ipe(L)
+		print *, plp(L)
+		print *, plt(L)
+		print *, plp(L-1)
+		print *, plt(L-1)
+		print *, tile_size
+		print *, thread_factor
+		print *, CC
+
+		1010 FORMAT (Z16)
+
+		call iterative_4_phase_host_rt(d_tempr, d_e_f_1r_out, d_e_f_1r, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
+		call iterative_4_phase_host_rt(d_tempi, d_e_f_1i_out, d_e_f_1i, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
+		
+		call RemoveDeviceArray(d_e_f_1r)
+		call RemoveDeviceArray(d_e_f_1i)
+		if( is_cmd_arg_present("gpu5").eqv..FALSE.) then
+			call RemoveDeviceArray(d_tempr)
+			call RemoveDeviceArray(d_tempi)
+
+			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
+			rc = GetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r_out)
+			print *, 'GetDeviceArray() returned: ', rc
+
+			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
+			rc = GetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i_out)
+			print *, 'GetDeviceArray() returned: ', rc
+			
+			call RemoveDeviceArray(d_e_f_1r_out)
+			call RemoveDeviceArray(d_e_f_1i_out)
+		end if
+	else
+		e_f_1r=0
+		e_f_1i=0
+		do 2110 ip=ipb(L),ipe(L)                  ! for all L level patches (small patches)
+			do  ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
+				do  i=1,PLt(L)                      ! pattern length phi, coarse (L level)
+					tempr1(:,ii,i)=tempr(:,ip,ii,i)
+					tempi1(:,ii,i)=tempi(:,ip,ii,i)
+				enddo
+			enddo
+
+			! in transition from level L to L-1, the grid dimensions change as foolows:
+			! PLp(L-1) = ((PLp(L) * 2) - 5)
+			! can we depend on this?
+																													
+																														! indexing examples following for PLp = 1000 ,PLt = 1000:
+			do 221 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)                          ii: 1, 2, 3, ... , 1000
+				i1=(ii-P1)*2-1                          ! Corresponding row, level L-1 (phi, fine)                  i1: -1, 1, 3, ... , 1997 --- correct? according to this, it crosses the next level bounds (see above) 
+				do 27 i=(P1+1),(PLt(L)-P1)              ! along theta column, coarse                                i : 2, 3, 4, ... , 999
+					i2=(i-P1)*2-1                          ! Corresponding column, level L-1 (theta, fine, odd)     i2: 1, 3, 5, ..., 1995
+					E_Fr(:,i1,i2)=tempr1(:,ii,i)! No Interpolation ODD points
+					E_Fi(:,i1,i2)=tempi1(:,ii,i)! No Interpolation ODD points
+		27      continue
+
+				do 28 i=(P1+1),(PLt(L)-P1-1)            ! along theta,coarse (L level)                              i : 2, 3, 4, ... , 998
+					i2=(i-P1)*2                            ! along theta,fine, even columns                         i2: 2, 4, 6, ... , 1994
+					E_Fr(:,i1,i2)=0                           ! Initialize
+					E_Fi(:,i1,i2)=0                           ! Initialize
+					do 29 mP=-P1,P
+						E_Fr(:,i1,i2)=E_Fr(:,i1,i2)+CC(mP)*tempr1(:,ii,i+mp)
+						E_Fi(:,i1,i2)=E_Fi(:,i1,i2)+CC(mP)*tempi1(:,ii,i+mp)
+	29              continue
+	28          continue
+
+	221     continue      ! Phi - Row loop
+
+			do 34 i=1,PLt(L-1)                        ! Theta - Column loop                                         i : 1, 2, 3, ... , 1995
+				do 35 ii=1,(PLp(L-1)-1),2                ! Phi - ODD Row loop                                       ii: 1, 3, 5, ... , 1993 b
+					E_Fr(:,ii+1,i)=0                           ! Initialize EVEN phi points                 (ii+1)  i1: 2, 4, 6, ... , 1994     
+					E_Fi(:,ii+1,i)=0                           ! Initialize EVEN phi points                 (i)     i2: 1, 2, 3, ... , 1995
+					do 32 mP=-P1,P                                                                      !           mp: -1, 0, 1, 2
+						E_Fr(:,ii+1,i)=E_Fr(:,ii+1,i)+CC(mP)*E_Fr(:,ii+2*mP,i) ! Interpolation EVEN points  
+						E_Fi(:,ii+1,i)=E_Fi(:,ii+1,i)+CC(mP)*E_Fi(:,ii+2*mP,i) ! Interpolation EVEN points
+	32              continue
+	35          continue       ! Phi - ODD Row loop
+	34      continue       ! Theta - Column loop
+
+			do i=1,PLt(L-1)                          ! pattern lengt
+				do  ii=1,PLp(L-1)                          ! pattern length
+					E_F_1r(:,ii,i,ip)=E_Fr(:,ii,i)
+					E_F_1i(:,ii,i,ip)=E_Fi(:,ii,i)
+				enddo
+			enddo
 
 2110    continue        !subdomains
+	end if
 
     ! in this mode we save all outputs necessary for comparison to the results of a stand-alone 
     ! unit-tester:
