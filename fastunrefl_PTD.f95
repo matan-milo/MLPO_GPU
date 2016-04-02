@@ -39,6 +39,8 @@ character(len=128) :: val
 
 CALL CPU_TIME(T0)
 
+call begin_prof_range(11)
+
 CALL read_cmd_line
 if( is_cmd_arg_present('--save_inputs')) print *, "running in input save mode"
 if( is_cmd_arg_present('--save_outputs')) print *, "running in output save mode"
@@ -74,6 +76,9 @@ CALL CPU_TIME(T1)
 cptime_intro=T1-T0
 PRINT *,'cptime_intro=',cptime_intro,'sec'
 
+call end_prof_range(11)
+call begin_prof_range(12)
+
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!!Reflector radiated field computation!!!!!!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -86,6 +91,10 @@ PRINT *,'cptime_intro=',cptime_intro,'sec'
 	jjj2=0
 	jjj1=jjj1+1
        CALL integr_sur_un_patch(ip)
+
+       call end_prof_range(12)
+       call begin_prof_range(13)
+
        do 10 ip=ipb(NL),ipe(NL)
         if (rmax(ip)== rhomaxs) then
 !PRINT *,'PTD contribution for ip=',ip
@@ -108,7 +117,10 @@ PRINT *,'cptime_intro=',cptime_intro,'sec'
  	!stop
       DEALLOCATE(rmin,rmax,pmin,pmax)
 !	stop
-  
+      
+      call end_prof_range(13)
+      call begin_prof_range(14)
+
 CALL CPU_TIME(T2)
 cptime_integr=T2-T1
 PRINT *,'cptime_integr=',cptime_integr,'sec'
@@ -127,7 +139,7 @@ DEALLOCATE(Ucar)
 
 PRINT *,'end of interpolation for reflector pattern'
 !print *,'E_F_parab(:,1+NP,1+NP)=',E_F_parab(:,1+NP,1+NP)
-
+call end_prof_range(14)
 CALL CPU_TIME(T3)
 cptime_interpo=T3-T2
 PRINT *,'cptime_interpo=',cptime_interpo,'sec'

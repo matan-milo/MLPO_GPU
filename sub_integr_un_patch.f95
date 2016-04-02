@@ -56,6 +56,7 @@ integer :: GetDeviceArray
 integer :: SetDeviceArray
 integer*8 :: d_C_grid_rhat1, d_rprime_iwi1, d_real_integrand_prep_J_ip, d_imag_integrand_prep_J_ip, d_M12_surf_sph_obs, d_M12_sph_obs_obs, d_wi, d_Uc
 
+
       ALLOCATE(vari(n,n_wi))
       ALLOCATE(point_surface(n_wi))
       ALLOCATE(point_surface_ip(n_wi,ipe(NL)))
@@ -69,8 +70,9 @@ integer*8 :: d_C_grid_rhat1, d_rprime_iwi1, d_real_integrand_prep_J_ip, d_imag_i
  
 CALL CPU_TIME(T0)
 !call system_clock( count=c1 ) 
-
-      do ip1=ipb(NL),ipe(NL)
+    call begin_prof_range(21)
+      
+    do ip1=ipb(NL),ipe(NL)
 
        io=(ip1-ipb(NL))*PL(NL)
        psi_begin=pmin(ip1)
@@ -115,6 +117,7 @@ CALL CPU_TIME(T0)
 !!$acc end kernels
 !!$acc end parallel loop
 
+    call end_prof_range(21)
 
 CALL CPU_TIME(T1)
 
@@ -138,6 +141,8 @@ CALL CPU_TIME(T1)
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     req_serialize = is_serialize_stage(0) 
+
+    call begin_prof_range(22)
 
     if( is_cmd_arg_present("--text_inputs") ) then
         call SetTextMode(1)
@@ -206,60 +211,77 @@ CALL CPU_TIME(T1)
 
     if( is_cmd_arg_present("--gpu0")) then
 		d_C_grid_rhat1 = 0
+                call begin_prof_range(221)
 		d_C_grid_rhat1 = AddDeviceArray(shape(C_grid_rhat1), size(shape(C_grid_rhat1)))
 		print *, 'received device array pointer: ', d_C_grid_rhat1
 		print *, 'SetDeviceArray() called for C_grid_rhat1: ', loc(C_grid_rhat1)
+                call end_prof_range(221)
 		rc = SetDeviceArray(C_grid_rhat1, shape(C_grid_rhat1), size(shape(C_grid_rhat1)), d_C_grid_rhat1)
 		print *, 'SetDeviceArray() returned: ', rc
 
+                call begin_prof_range(222)
 		d_rprime_iwi1 = 0
 		d_rprime_iwi1 = AddDeviceArray(shape(rprime_iwi1), size(shape(rprime_iwi1)))
 		print *, 'received device array pointer: ', d_rprime_iwi1
 		print *, 'SetDeviceArray() called for rprime_iwi1: ', loc(rprime_iwi1)
 		rc = SetDeviceArray(rprime_iwi1, shape(rprime_iwi1), size(shape(rprime_iwi1)), d_rprime_iwi1)
 		print *, 'SetDeviceArray() returned: ', rc
+                call end_prof_range(222)
 
+                call begin_prof_range(223)
 		d_real_integrand_prep_J_ip= 0
 		d_real_integrand_prep_J_ip = AddDeviceArray(shape(real_integrand_prep_J_ip), size(shape(real_integrand_prep_J_ip)))
 		print *, 'received device array pointer: ', d_real_integrand_prep_J_ip
 		print *, 'SetDeviceArray() called for real_integrand_prep_J_ip: ', loc(real_integrand_prep_J_ip)
 		rc = SetDeviceArray(real_integrand_prep_J_ip, shape(real_integrand_prep_J_ip), size(shape(real_integrand_prep_J_ip)), d_real_integrand_prep_J_ip)
 		print *, 'SetDeviceArray() returned: ', rc
+                call end_prof_range(223)
 
+                call begin_prof_range(224)
 		d_imag_integrand_prep_J_ip = 0
 		d_imag_integrand_prep_J_ip = AddDeviceArray(shape(imag_integrand_prep_J_ip), size(shape(imag_integrand_prep_J_ip)))
 		print *, 'received device array pointer: ', d_imag_integrand_prep_J_ip
 		print *, 'SetDeviceArray() called for imag_integrand_prep_J_ip: ', loc(imag_integrand_prep_J_ip)
 		rc = SetDeviceArray(imag_integrand_prep_J_ip, shape(imag_integrand_prep_J_ip), size(shape(imag_integrand_prep_J_ip)), d_imag_integrand_prep_J_ip)
 		print *, 'SetDeviceArray() returned: ', rc
+                call end_prof_range(224)
 
+                call begin_prof_range(225)
 		d_M12_surf_sph_obs = 0
 		d_M12_surf_sph_obs = AddDeviceArray(shape(M12_surf_sph_obs), size(shape(M12_surf_sph_obs)))
 		print *, 'received device array pointer: ', d_M12_surf_sph_obs
 		print *, 'SetDeviceArray() called for M12_surf_sph_obs: ', loc(M12_surf_sph_obs)
 		rc = SetDeviceArray(M12_surf_sph_obs, shape(M12_surf_sph_obs), size(shape(M12_surf_sph_obs)), d_M12_surf_sph_obs)
 		print *, 'SetDeviceArray() returned: ', rc
+                call end_prof_range(225)
 
+                call begin_prof_range(226)
 		d_M12_sph_obs_obs = 0
 		d_M12_sph_obs_obs = AddDeviceArray(shape(M12_sph_obs_obs), size(shape(M12_sph_obs_obs)))
 		print *, 'received device array pointer: ', d_M12_sph_obs_obs
 		print *, 'SetDeviceArray() called for M12_sph_obs_obs: ', loc(M12_sph_obs_obs)
 		rc = SetDeviceArray(M12_sph_obs_obs, shape(M12_sph_obs_obs), size(shape(M12_sph_obs_obs)), d_M12_sph_obs_obs)
 		print *, 'SetDeviceArray() returned: ', rc
+                call end_prof_range(226)
 
+                call begin_prof_range(227)
 		d_wi = 0
 		d_wi = AddDeviceArray(shape(wi), size(shape(wi)))
 		print *, 'received device array pointer: ', d_wi
 		print *, 'SetDeviceArray() called for wi: ', loc(wi)
 		rc = SetDeviceArray(wi, shape(wi), size(shape(wi)), d_wi)
 		print *, 'SetDeviceArray() returned: ', rc
+                call end_prof_range(227)
 
+                call begin_prof_range(228)
 		d_Uc = 0
                 dims = shape(Uc)
                 dims(1) = dims(1) * 2
 		d_Uc = AddDeviceArray(dims, size(dims))
 		print *, 'received device array pointer: ', d_Uc
+                call end_prof_range(228)
 
+                call begin_prof_range(229)
 		write (*, 1010) d_C_grid_rhat1 
 		write (*, 1010) d_Uc
 		write (*, 1010) d_real_integrand_prep_J_ip
@@ -276,7 +298,11 @@ CALL CPU_TIME(T1)
 		print *, k0
 
 		1010 FORMAT (Z16)
+                call end_prof_range(229)
 		
+        call end_prof_range(22)
+ 
+        call begin_prof_range(23)
         call fnlvl_integration(d_C_grid_rhat1, d_Uc, d_real_integrand_prep_J_ip, d_imag_integrand_prep_J_ip, d_rprime_iwi1, d_M12_surf_sph_obs, d_M12_sph_obs_obs, d_wi, ipb(NL), ipe(NL), plp(NL), plt(NL), n_wi, k0)        
 
 		print *, 'GetDeviceArray() called for dst: ', loc(Uc)
@@ -359,7 +385,10 @@ CALL CPU_TIME(T1)
 !!$acc end kernels
 !!$acc end data
     end if
-CALL CPU_TIME(T2)
+
+    call end_prof_range(23)
+
+    CALL CPU_TIME(T2)
 
     if( is_cmd_arg_present("--text_outputs") ) then
         call SetTextMode(1)
@@ -375,6 +404,7 @@ CALL CPU_TIME(T2)
         call SaveArray(Uc, dims, size(dims), fileName)
     end if
 
+    call begin_prof_range(24)
 !!$acc kernels 
     do ip=ipb(NL),ipe(NL) 
     io=(ip-ipb(NL))*PL(NL)
@@ -398,6 +428,9 @@ CALL CPU_TIME(T3)
 	print*,' in subroutine integr_sur_un_patch, t2-t1=',t2-t1
 	print*,' in subroutine integr_sur_un_patch, t3-t2=',t3-t2
 	print*,' in subroutine integr_sur_un_patch, t3-t0=',t3-t0
+    call end_prof_range(24)
+
+    !call begin_prof_range(24)
 
 	!print*,' subroutine integr_sur_un_patch, c2-c1=',(c2 - c1)/1e6 
 END SUBROUTINE integr_sur_un_patch

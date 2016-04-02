@@ -86,6 +86,8 @@ cen_pat_ccar_ip1=cen_pat_ccar_ip1_t
     d_tempi = 0
     d_e_f_1r = 0
     d_e_f_1i = 0
+    d_e_f_1r_in = 0
+    d_e_f_1i_in = 0
     d_cen_pat_ccar_ip1 = 0
     d_I_grid_rhat1 = 0
     
@@ -371,8 +373,8 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
     real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
     real(wp) :: tempi(3,ipb(l):ipe(L),plp(l),plt(l))
 
-    real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):(ipe(l) + 1))
-    real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):(ipe(l) + 1))
+    real(wp)   e_f_1r(3,plp(l-1),plt(l-1),ipb(l):(ipe(l)))
+    real(wp)   e_f_1i(3,plp(l-1),plt(l-1),ipb(l):(ipe(l)))
     real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fr
     real(wp), dimension(3,(-P+1):PLp(0)+P,PLt(0)) :: E_Fi
     real(wp) tempr1(3,20000,20000)
@@ -383,7 +385,7 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
     integer :: temp_buffer(0:9)
     real(wp) :: temp_rbuffer(0:9)
 
-	integer*8 :: d_e_f_1r_in, d_e_f_1i_in, d_e_f_1r_out, d_e_f_1i_out
+	integer*8 :: d_e_f_1r_out, d_e_f_1i_out!, d_e_f_1r_in, d_e_f_1i_in 
 	integer, allocatable :: dims(:)
 	integer :: rc, tile_size, thread_factor
 	integer :: GetDeviceArray
@@ -474,15 +476,19 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
 		thread_factor = 8
 
 		dims = shape(e_f_1r)
-		!dims(4) = dims(4) + 2
+		dims(4) = dims(4) + 4
 
 		d_e_f_1r_in = 0
-		d_e_f_1r_in = AddDeviceArray(dims, size(dims))
-		print *, 'received device array pointer: ', d_e_f_1r_in
+		if( d_e_f_1r_in.eq.0 ) then 
+			d_e_f_1r_in = AddDeviceArray(dims, size(dims))
+			print *, 'received device array pointer: ', d_e_f_1r_in
+		end if
 
 		d_e_f_1i_in = 0
-		d_e_f_1i_in = AddDeviceArray(dims, size(dims))
-		print *, 'received device array pointer: ', d_e_f_1i_in
+		if( d_e_f_1i_in.eq.0 ) then 
+			d_e_f_1i_in = AddDeviceArray(dims, size(dims))
+			print *, 'received device array pointer: ', d_e_f_1i_in
+		end if
 
 		d_e_f_1r_out = 0
 		d_e_f_1r_out = AddDeviceArray(dims, size(dims))
@@ -512,14 +518,17 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
 
 		1010 FORMAT (Z16)
 
-		call iterative_4_phase_host_rt(d_tempr, d_e_f_1r_out, d_e_f_1r_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
 		call iterative_4_phase_host_rt(d_tempi, d_e_f_1i_out, d_e_f_1i_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
+		call iterative_4_phase_host_rt(d_tempr, d_e_f_1r_out, d_e_f_1r_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
 		
 		d_e_f_1r = d_e_f_1r_out
 		d_e_f_1i = d_e_f_1i_out
 		
 		call RemoveDeviceArray(d_e_f_1r_in)
 		call RemoveDeviceArray(d_e_f_1i_in)
+		d_e_f_1r_in = 0
+		d_e_f_1i_in = 0
+		
 		if( is_cmd_arg_present("--gpu5").eqv..FALSE.) then
 			call RemoveDeviceArray(d_tempr)
 			call RemoveDeviceArray(d_tempi)
@@ -600,22 +609,27 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
         call SetTextMode(0)
     end if   
 
-    if( (is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)).OR.(is_cmd_arg_present("--gpu4").eqv..TRUE..AND.is_cmd_arg_present("--gpu5").eqv..TRUE.) ) then
-		print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
-		rc = GetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r_out)
-		print *, 'GetDeviceArray() returned: ', rc
+    if( (is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)).eqv..TRUE. ) then !.OR.(is_cmd_arg_present("--gpu4").eqv..TRUE..AND.is_cmd_arg_present("--gpu5").eqv..TRUE.) ) then
+		dims = shape(e_f_1r)
+		dims(4) = dims(4) + 4
+		
+		if( is_cmd_arg_present("--gpu4") ) then
+			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
+			rc = GetDeviceArray(e_f_1r, dims, size(dims), d_e_f_1r_out)
+			print *, 'GetDeviceArray() returned: ', rc
 
-		print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
-		rc = GetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i_out)
-		print *, 'GetDeviceArray() returned: ', rc
+			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
+			rc = GetDeviceArray(e_f_1i, dims, size(dims), d_e_f_1i_out)
+			print *, 'GetDeviceArray() returned: ', rc
+		end if
 
-		if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1) ) then
+		!if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1) ) then
 			write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
-			call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), fileName)
+			call SaveArray(e_f_1r, dims, size(dims), fileName)
 			
 			write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1i", L, ".arr",char(0)
-			call SaveArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), fileName)
-		end if
+			call SaveArray(e_f_1i, dims, size(dims), fileName)
+		!end if
     end if
    
     return
@@ -837,8 +851,22 @@ USE UnitTestUtilsDecl
         call SetTextMode(0)
     end if   
     ! in this mode we save all inputs necessary for a stand-alone unit tester:     
+
+			!call SLEEP(2)
+
     if( is_cmd_arg_present("--save_inputs").and.(req_serialize.eq.1) ) then
         ! ipb(l), ipe(l), iColt, plp(l-1), plt(l-1)
+
+		if( (is_cmd_arg_present("--gpu4").eqv..TRUE.) ) then
+			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
+			rc = GetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r)
+			print *, 'GetDeviceArray() returned: ', rc
+
+			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
+			rc = GetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i)
+			print *, 'GetDeviceArray() returned: ', rc
+			
+		end if
 
         write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
         call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), fileName)
@@ -990,6 +1018,11 @@ USE UnitTestUtilsDecl
 		call RemoveDeviceArray(d_tempi_out)
 		call RemoveDeviceArray(d_e_f_1r)
 		call RemoveDeviceArray(d_e_f_1i)
+		
+		!call RemoveDeviceArray(d_e_f_1r_in)
+		!call RemoveDeviceArray(d_e_f_1i_in)
+		!d_e_f_1r_in = 0
+		!d_e_f_1i_in = 0
 
 		d_tempr = 0
 		d_tempi = 0
@@ -1135,6 +1168,9 @@ integer isize,istat
 integer ind(1000000)
 integer rc
 
+character(len=128) :: fileName
+integer, allocatable :: dims(:)
+
         do ip=ipb(L),ipe(L)
         ip1=ip-ipb(l)+1
         if(mod(ip1,4).eq.0) then
@@ -1176,6 +1212,12 @@ integer rc
 		d_I_grid_rhat1 = 0
 	end if
 	
+    write (fileName, "(A9,I1,A4,A1)"), "data/Ucar", L, ".arr",char(0)
+    
+    dims = shape(Ucar)
+    dims(1) = dims(1) * 2
+    !call SetTextMode(1)
+    !call SaveArray(Ucar, dims, size(dims), fileName)
 
 return
 end
@@ -1230,7 +1272,7 @@ real(WP) :: T0,T1,T2,T3,t4,t5,t6,t7
 real(WP) :: dt10,dt21,dt32,dt43,dt54,dt65,dt76
 real(WP) :: ddt,ddt10
 real(WP) :: dtl(5,20)
-
+     call add_prof_marker(30)
      ALLOCATE(cen_pat_ccar_ip1(3,nl,1:(4**(NL+1)-1)/3))
      ALLOCATE(I_grid_rhat1(3,PLp(0),PLt(0),0:nl,2))
 
@@ -1268,6 +1310,7 @@ CALL CPU_TIME(T0)
 CALL CPU_TIME(T1)
     print*,' time for allocation:',t1-t0
 CALL CPU_TIME(T0)
+call begin_prof_range(31)
 !$acc data create(tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
           call gen_coeff(I_grid_rhat1,cen_pat_ccar_ip1)
 CALL CPU_TIME(T1)
@@ -1276,7 +1319,8 @@ CALL CPU_TIME(T0)
     call iterative_0_phase(nl,icol,tempr,tempi)
 CALL CPU_TIME(T1)
     print*,' time for phase_0:',t1-t0
-
+call end_prof_range(31)
+call begin_prof_range(32)
 !   print*,' here is in iter....'
 !!$acc data create(tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
       do 20 L=NL,1,(-1)                        ! for all Levels
@@ -1312,7 +1356,8 @@ CALL CPU_TIME(T1)
 !          cen_pat_ccar_ip1(3,ip)=cen_pat_ccar_ip(ip)%zz
 !     enddo
 !!$acc end kernels
-
+call end_prof_range(32)
+call begin_prof_range(33)
 CALL CPU_TIME(T1)
 !!$acc update  device (tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
     call iterative_1_phase(l,icol,I_grid_rhat1,cen_pat_ccar_ip1,tempr,tempi)
@@ -1349,7 +1394,11 @@ CALL CPU_TIME(T6)
     l=1
     !call iterative_6_phase(l,icolt,tempr,tempi,hosttempr,hosttempi)
 !!$acc data delete(e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
+    call end_prof_range(33)
+    call begin_prof_range(34)
     call iterative_6_phase(l,icolt,tempr,tempi)
+    call end_prof_range(34)
+    call begin_prof_range(35)
 !$acc end data
 print*,' in subroutine phase1 =',dt21
 print*,' in subroutine phase4 =',dt54
@@ -1360,6 +1409,7 @@ print*,'  L     '
 print 111,l,(dtl(ii,l),ii=1,3)      
 111 format(' ',i3,4x,5(f5.2,3x))
     enddo
+    call end_prof_range(35)
 END SUBROUTINE iterative_interp
 
 
