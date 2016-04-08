@@ -91,36 +91,40 @@ cen_pat_ccar_ip1=cen_pat_ccar_ip1_t
     d_cen_pat_ccar_ip1 = 0
     d_I_grid_rhat1 = 0
     
-	if( is_cmd_arg_present("--gpu1").OR.is_cmd_arg_present("--gpu4").OR.is_cmd_arg_present("--gpu5") ) then 
-		d_cen_pat_ccar_ip1 = 0
-		d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)))
-		print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
-		print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
-		rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
-		print *, 'SetDeviceArray() returned: ', rc
+    if( is_cmd_arg_present("--gpu1").OR.is_cmd_arg_present("--gpu4").OR.is_cmd_arg_present("--gpu5") ) then 
+        d_cen_pat_ccar_ip1 = 0
+        d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)))
+        print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
+        print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
+        rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
+        print *, 'SetDeviceArray() returned: ', rc
 
-		d_I_grid_rhat1 = 0
-		d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)))
-		print *, 'received device array pointer: ', d_I_grid_rhat1
-		print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
-		rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
-		print *, 'SetDeviceArray() returned: ', rc
-	end if
+        d_I_grid_rhat1 = 0
+        d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)))
+        print *, 'received device array pointer: ', d_I_grid_rhat1
+        print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
+        rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
+        print *, 'SetDeviceArray() returned: ', rc
+    end if
 
 return
 END SUBROUTINE gen_coeff
 
-    subroutine iterative_0_phase(l,icol,tempr,tempi)
+subroutine iterative_0_phase(l,icol,tempr,tempi)
 
 USE config_obs
 
 IMPLICIT NONE
-integer icol
-integer i1
-integer :: ip,icolt,io,ioo,ii,i,L
-real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
-real(wp) ::  tempi(3,ipb(l):ipe(L),plp(l),plt(l))
+    integer icol
+    integer i1
+    integer :: ip,icolt,io,ioo,ii,i,L
+    real(wp) :: tempr(3,ipb(l):ipe(L),plp(l),plt(l))
+    real(wp) ::  tempi(3,ipb(l):ipe(L),plp(l),plt(l))
 
+    integer :: rc
+    integer :: GetDeviceArray
+    integer :: SetDeviceArray
+    
     tempr=0
     tempi=0
 !!$acc region
@@ -134,6 +138,22 @@ real(wp) ::  tempi(3,ipb(l):ipe(L),plp(l),plt(l))
       enddo
       enddo
       enddo
+
+    if(is_cmd_arg_present("--gpu_loop")) then
+        d_tempr = 0
+        d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
+        print *, 'received device array pointer: ', d_tempr
+        print *, 'SetDeviceArray() called for tempr: ', loc(tempr)
+        rc = SetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
+        print *, 'SetDeviceArray() returned: ', rc
+
+        d_tempi = 0
+        d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
+        print *, 'received device array pointer: ', d_tempi
+        print *, 'SetDeviceArray() called for tempi: ', loc(tempi)
+        rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
+        print *, 'SetDeviceArray() returned: ', rc
+    end if
 !!$acc end region
 !$acc end kernels
 
@@ -167,10 +187,11 @@ IMPLICIT NONE
 
     integer :: temp_buffer(0:9)
     real(wp) :: temp_rbuffer(0:9)
-	
-	integer :: rc
-	integer :: GetDeviceArray
-	integer :: SetDeviceArray
+    
+    integer :: rc
+    integer :: GetDeviceArray
+    integer :: SetDeviceArray
+    integer :: ReshapeDeviceArray
    
     req_serialize = is_serialize_stage(1)  
  
@@ -229,19 +250,26 @@ IMPLICIT NONE
     end if
     
     if(is_cmd_arg_present("--gpu1")) then
-        d_tempr = 0
-        d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
-        print *, 'received device array pointer: ', d_tempr
-        print *, 'SetDeviceArray() called for tempr: ', loc(tempr)
-        rc = SetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
-        print *, 'SetDeviceArray() returned: ', rc
+        if(is_cmd_arg_present("--gpu_loop")) then
+          rc = ReshapeDeviceArray(d_tempr, size(shape(tempr)), shape(tempr))
+          print *, "ReshapeDeviceArray() returned"
+          rc = ReshapeDeviceArray(d_tempi, size(shape(tempi)), shape(tempi))
+          print *, "ReshapeDeviceArray() returned"
+        else
+            d_tempr = 0
+            d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
+            print *, 'received device array pointer: ', d_tempr
+            print *, 'SetDeviceArray() called for tempr: ', loc(tempr)
+            rc = SetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
+            print *, 'SetDeviceArray() returned: ', rc
 
-        d_tempi = 0
-        d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
-        print *, 'received device array pointer: ', d_tempi
-        print *, 'SetDeviceArray() called for tempi: ', loc(tempi)
-        rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
-        print *, 'SetDeviceArray() returned: ', rc
+            d_tempi = 0
+            d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
+            print *, 'received device array pointer: ', d_tempi
+            print *, 'SetDeviceArray() called for tempi: ', loc(tempi)
+            rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
+            print *, 'SetDeviceArray() returned: ', rc
+        end if
 
         write (*, 1010) d_tempr
         write (*, 1010) d_tempi
@@ -261,20 +289,20 @@ IMPLICIT NONE
 
         call phase_removal(d_tempr, d_tempi, d_cen_pat_ccar_ip1, d_I_grid_rhat1, ipb(L), ipe(L), plp(L), plt(L), plp(0), plt(0), iCol, L, NL, k0)
 
-		if( is_cmd_arg_present("--gpu4").eqv..FALSE. ) then
-			print *, 'GetDeviceArray() called for dst: ', loc(tempr)
-			rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
-			print *, 'GetDeviceArray() returned: ', rc
+        if( is_cmd_arg_present("--gpu4").eqv..FALSE. ) then
+            print *, 'GetDeviceArray() called for dst: ', loc(tempr)
+            rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
+            print *, 'GetDeviceArray() returned: ', rc
 
-			print *, 'GetDeviceArray() called for dst: ', loc(tempi)
-			rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
-			print *, 'GetDeviceArray() returned: ', rc
-			
-			call RemoveDeviceArray(d_tempr);
-			print *, 'RemoveDeviceArray() returned: ', rc
-			call RemoveDeviceArray(d_tempi);
-			print *, 'RemoveDeviceArray() returned: ', rc
-		end if
+            print *, 'GetDeviceArray() called for dst: ', loc(tempi)
+            rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
+            print *, 'GetDeviceArray() returned: ', rc
+            
+            call RemoveDeviceArray(d_tempr);
+            print *, 'RemoveDeviceArray() returned: ', rc
+            call RemoveDeviceArray(d_tempi);
+            print *, 'RemoveDeviceArray() returned: ', rc
+        end if
     else
         !!$acc kernels loop collapse(3) 
         !!$acc region
@@ -385,12 +413,12 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
     integer :: temp_buffer(0:9)
     real(wp) :: temp_rbuffer(0:9)
 
-	integer*8 :: d_e_f_1r_out, d_e_f_1i_out!, d_e_f_1r_in, d_e_f_1i_in 
-	integer, allocatable :: dims(:)
-	integer :: rc, tile_size, thread_factor
-	integer :: GetDeviceArray
-	integer :: SetDeviceArray
-	
+    integer*8 :: d_e_f_1r_out, d_e_f_1i_out!, d_e_f_1r_in, d_e_f_1i_in 
+    integer, allocatable :: dims(:)
+    integer :: rc, tile_size, thread_factor
+    integer :: GetDeviceArray
+    integer :: SetDeviceArray
+    
 
     !call read_cmd_line()
 
@@ -455,151 +483,151 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
         write (fileName, "(A18,I1,A4,A1)"), "data/thread_factor", L, ".arr",char(0)
         call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
     end if
-	if( is_cmd_arg_present("--gpu4") ) then
-		if(is_cmd_arg_present("--gpu1").eqv..FALSE.) then
-			d_tempr = 0
-			d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
-			print *, 'received device array pointer: ', d_tempr
-			print *, 'SetDeviceArray() called for tempr: ', loc(tempr)
-			rc = SetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
-			print *, 'SetDeviceArray() returned: ', rc
+    if( is_cmd_arg_present("--gpu4") ) then
+        if(is_cmd_arg_present("--gpu1").eqv..FALSE.) then
+            d_tempr = 0
+            d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
+            print *, 'received device array pointer: ', d_tempr
+            print *, 'SetDeviceArray() called for tempr: ', loc(tempr)
+            rc = SetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
+            print *, 'SetDeviceArray() returned: ', rc
 
-			d_tempi = 0
-			d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
-			print *, 'received device array pointer: ', d_tempi
-			print *, 'SetDeviceArray() called for tempi: ', loc(tempi)
-			rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
-			print *, 'SetDeviceArray() returned: ', rc
-		end if
-		
-		tile_size = 16
-		thread_factor = 8
+            d_tempi = 0
+            d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
+            print *, 'received device array pointer: ', d_tempi
+            print *, 'SetDeviceArray() called for tempi: ', loc(tempi)
+            rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
+            print *, 'SetDeviceArray() returned: ', rc
+        end if
+        
+        tile_size = 16
+        thread_factor = 8
 
-		dims = shape(e_f_1r)
-		dims(4) = dims(4) + 4
+        dims = shape(e_f_1r)
+        dims(4) = dims(4) + 4
 
-		d_e_f_1r_in = 0
-		if( d_e_f_1r_in.eq.0 ) then 
-			d_e_f_1r_in = AddDeviceArray(dims, size(dims))
-			print *, 'received device array pointer: ', d_e_f_1r_in
-		end if
+        d_e_f_1r_in = 0
+        if( d_e_f_1r_in.eq.0 ) then 
+            d_e_f_1r_in = AddDeviceArray(dims, size(dims))
+            print *, 'received device array pointer: ', d_e_f_1r_in
+        end if
 
-		d_e_f_1i_in = 0
-		if( d_e_f_1i_in.eq.0 ) then 
-			d_e_f_1i_in = AddDeviceArray(dims, size(dims))
-			print *, 'received device array pointer: ', d_e_f_1i_in
-		end if
+        d_e_f_1i_in = 0
+        if( d_e_f_1i_in.eq.0 ) then 
+            d_e_f_1i_in = AddDeviceArray(dims, size(dims))
+            print *, 'received device array pointer: ', d_e_f_1i_in
+        end if
 
-		d_e_f_1r_out = 0
-		d_e_f_1r_out = AddDeviceArray(dims, size(dims))
-		print *, 'received device array pointer: ', d_e_f_1r_out		
+        d_e_f_1r_out = 0
+        d_e_f_1r_out = AddDeviceArray(dims, size(dims))
+        print *, 'received device array pointer: ', d_e_f_1r_out        
 
-		d_e_f_1i_out = 0
-		d_e_f_1i_out = AddDeviceArray(dims, size(dims))
-		print *, 'received device array pointer: ', d_e_f_1i_out		
+        d_e_f_1i_out = 0
+        d_e_f_1i_out = AddDeviceArray(dims, size(dims))
+        print *, 'received device array pointer: ', d_e_f_1i_out        
 
-		write (*, 1010) d_tempr
-		write (*, 1010) d_tempi
-		write (*, 1010) d_e_f_1r_in
-		write (*, 1010) d_e_f_1i_in
-		write (*, 1010) d_e_f_1r_out
-		write (*, 1010) d_e_f_1i_out
-		print *, P
-		print *, P1
-		print *, ipb(L)
-		print *, ipe(L)
-		print *, plp(L)
-		print *, plt(L)
-		print *, plp(L-1)
-		print *, plt(L-1)
-		print *, tile_size
-		print *, thread_factor
-		print *, CC
+        write (*, 1010) d_tempr
+        write (*, 1010) d_tempi
+        write (*, 1010) d_e_f_1r_in
+        write (*, 1010) d_e_f_1i_in
+        write (*, 1010) d_e_f_1r_out
+        write (*, 1010) d_e_f_1i_out
+        print *, P
+        print *, P1
+        print *, ipb(L)
+        print *, ipe(L)
+        print *, plp(L)
+        print *, plt(L)
+        print *, plp(L-1)
+        print *, plt(L-1)
+        print *, tile_size
+        print *, thread_factor
+        print *, CC
 
-		1010 FORMAT (Z16)
+        1010 FORMAT (Z16)
 
-		call iterative_4_phase_host_rt(d_tempi, d_e_f_1i_out, d_e_f_1i_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
-		call iterative_4_phase_host_rt(d_tempr, d_e_f_1r_out, d_e_f_1r_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
-		
-		d_e_f_1r = d_e_f_1r_out
-		d_e_f_1i = d_e_f_1i_out
-		
-		call RemoveDeviceArray(d_e_f_1r_in)
-		call RemoveDeviceArray(d_e_f_1i_in)
-		d_e_f_1r_in = 0
-		d_e_f_1i_in = 0
-		
-		if( is_cmd_arg_present("--gpu5").eqv..FALSE.) then
-			call RemoveDeviceArray(d_tempr)
-			call RemoveDeviceArray(d_tempi)
+        call iterative_4_phase_host_rt(d_tempi, d_e_f_1i_out, d_e_f_1i_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
+        call iterative_4_phase_host_rt(d_tempr, d_e_f_1r_out, d_e_f_1r_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
+        
+        d_e_f_1r = d_e_f_1r_out
+        d_e_f_1i = d_e_f_1i_out
+        
+        call RemoveDeviceArray(d_e_f_1r_in)
+        call RemoveDeviceArray(d_e_f_1i_in)
+        d_e_f_1r_in = 0
+        d_e_f_1i_in = 0
+        
+        if( is_cmd_arg_present("--gpu5").eqv..FALSE.) then
+            call RemoveDeviceArray(d_tempr)
+            call RemoveDeviceArray(d_tempi)
 
-			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
-			rc = GetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r_out)
-			print *, 'GetDeviceArray() returned: ', rc
+            print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
+            rc = GetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r_out)
+            print *, 'GetDeviceArray() returned: ', rc
 
-			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
-			rc = GetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i_out)
-			print *, 'GetDeviceArray() returned: ', rc
-			
-			call RemoveDeviceArray(d_e_f_1r_out)
-			call RemoveDeviceArray(d_e_f_1i_out)
-		end if
-	else
-		e_f_1r=0
-		e_f_1i=0
-		do 2110 ip=ipb(L),ipe(L)                  ! for all L level patches (small patches)
-			do  ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
-				do  i=1,PLt(L)                      ! pattern length phi, coarse (L level)
-					tempr1(:,ii,i)=tempr(:,ip,ii,i)
-					tempi1(:,ii,i)=tempi(:,ip,ii,i)
-				enddo
-			enddo
+            print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
+            rc = GetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i_out)
+            print *, 'GetDeviceArray() returned: ', rc
+            
+            call RemoveDeviceArray(d_e_f_1r_out)
+            call RemoveDeviceArray(d_e_f_1i_out)
+        end if
+    else
+        e_f_1r=0
+        e_f_1i=0
+        do 2110 ip=ipb(L),ipe(L)                  ! for all L level patches (small patches)
+            do  ii=1,PLp(L)                      ! pattern length phi, coarse (L level)
+                do  i=1,PLt(L)                      ! pattern length phi, coarse (L level)
+                    tempr1(:,ii,i)=tempr(:,ip,ii,i)
+                    tempi1(:,ii,i)=tempi(:,ip,ii,i)
+                enddo
+            enddo
 
-			! in transition from level L to L-1, the grid dimensions change as foolows:
-			! PLp(L-1) = ((PLp(L) * 2) - 5)
-			! can we depend on this?
-																													
-																														! indexing examples following for PLp = 1000 ,PLt = 1000:
-			do 221 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)                          ii: 1, 2, 3, ... , 1000
-				i1=(ii-P1)*2-1                          ! Corresponding row, level L-1 (phi, fine)                  i1: -1, 1, 3, ... , 1997 --- correct? according to this, it crosses the next level bounds (see above) 
-				do 27 i=(P1+1),(PLt(L)-P1)              ! along theta column, coarse                                i : 2, 3, 4, ... , 999
-					i2=(i-P1)*2-1                          ! Corresponding column, level L-1 (theta, fine, odd)     i2: 1, 3, 5, ..., 1995
-					E_Fr(:,i1,i2)=tempr1(:,ii,i)! No Interpolation ODD points
-					E_Fi(:,i1,i2)=tempi1(:,ii,i)! No Interpolation ODD points
-		27      continue
+            ! in transition from level L to L-1, the grid dimensions change as foolows:
+            ! PLp(L-1) = ((PLp(L) * 2) - 5)
+            ! can we depend on this?
+                                                                                                                    
+                                                                                                                        ! indexing examples following for PLp = 1000 ,PLt = 1000:
+            do 221 ii=1,PLp(L)                      ! pattern length phi, coarse (L level)                          ii: 1, 2, 3, ... , 1000
+                i1=(ii-P1)*2-1                          ! Corresponding row, level L-1 (phi, fine)                  i1: -1, 1, 3, ... , 1997 --- correct? according to this, it crosses the next level bounds (see above) 
+                do 27 i=(P1+1),(PLt(L)-P1)              ! along theta column, coarse                                i : 2, 3, 4, ... , 999
+                    i2=(i-P1)*2-1                          ! Corresponding column, level L-1 (theta, fine, odd)     i2: 1, 3, 5, ..., 1995
+                    E_Fr(:,i1,i2)=tempr1(:,ii,i)! No Interpolation ODD points
+                    E_Fi(:,i1,i2)=tempi1(:,ii,i)! No Interpolation ODD points
+        27      continue
 
-				do 28 i=(P1+1),(PLt(L)-P1-1)            ! along theta,coarse (L level)                              i : 2, 3, 4, ... , 998
-					i2=(i-P1)*2                            ! along theta,fine, even columns                         i2: 2, 4, 6, ... , 1994
-					E_Fr(:,i1,i2)=0                           ! Initialize
-					E_Fi(:,i1,i2)=0                           ! Initialize
-					do 29 mP=-P1,P
-						E_Fr(:,i1,i2)=E_Fr(:,i1,i2)+CC(mP)*tempr1(:,ii,i+mp)
-						E_Fi(:,i1,i2)=E_Fi(:,i1,i2)+CC(mP)*tempi1(:,ii,i+mp)
-	29              continue
-	28          continue
+                do 28 i=(P1+1),(PLt(L)-P1-1)            ! along theta,coarse (L level)                              i : 2, 3, 4, ... , 998
+                    i2=(i-P1)*2                            ! along theta,fine, even columns                         i2: 2, 4, 6, ... , 1994
+                    E_Fr(:,i1,i2)=0                           ! Initialize
+                    E_Fi(:,i1,i2)=0                           ! Initialize
+                    do 29 mP=-P1,P
+                        E_Fr(:,i1,i2)=E_Fr(:,i1,i2)+CC(mP)*tempr1(:,ii,i+mp)
+                        E_Fi(:,i1,i2)=E_Fi(:,i1,i2)+CC(mP)*tempi1(:,ii,i+mp)
+    29              continue
+    28          continue
 
-	221     continue      ! Phi - Row loop
+    221     continue      ! Phi - Row loop
 
-			do 34 i=1,PLt(L-1)                        ! Theta - Column loop                                         i : 1, 2, 3, ... , 1995
-				do 35 ii=1,(PLp(L-1)-1),2                ! Phi - ODD Row loop                                       ii: 1, 3, 5, ... , 1993 b
-					E_Fr(:,ii+1,i)=0                           ! Initialize EVEN phi points                 (ii+1)  i1: 2, 4, 6, ... , 1994     
-					E_Fi(:,ii+1,i)=0                           ! Initialize EVEN phi points                 (i)     i2: 1, 2, 3, ... , 1995
-					do 32 mP=-P1,P                                                                      !           mp: -1, 0, 1, 2
-						E_Fr(:,ii+1,i)=E_Fr(:,ii+1,i)+CC(mP)*E_Fr(:,ii+2*mP,i) ! Interpolation EVEN points  
-						E_Fi(:,ii+1,i)=E_Fi(:,ii+1,i)+CC(mP)*E_Fi(:,ii+2*mP,i) ! Interpolation EVEN points
-	32              continue
-	35          continue       ! Phi - ODD Row loop
-	34      continue       ! Theta - Column loop
+            do 34 i=1,PLt(L-1)                        ! Theta - Column loop                                         i : 1, 2, 3, ... , 1995
+                do 35 ii=1,(PLp(L-1)-1),2                ! Phi - ODD Row loop                                       ii: 1, 3, 5, ... , 1993 b
+                    E_Fr(:,ii+1,i)=0                           ! Initialize EVEN phi points                 (ii+1)  i1: 2, 4, 6, ... , 1994     
+                    E_Fi(:,ii+1,i)=0                           ! Initialize EVEN phi points                 (i)     i2: 1, 2, 3, ... , 1995
+                    do 32 mP=-P1,P                                                                      !           mp: -1, 0, 1, 2
+                        E_Fr(:,ii+1,i)=E_Fr(:,ii+1,i)+CC(mP)*E_Fr(:,ii+2*mP,i) ! Interpolation EVEN points  
+                        E_Fi(:,ii+1,i)=E_Fi(:,ii+1,i)+CC(mP)*E_Fi(:,ii+2*mP,i) ! Interpolation EVEN points
+    32              continue
+    35          continue       ! Phi - ODD Row loop
+    34      continue       ! Theta - Column loop
 
-			do i=1,PLt(L-1)                          ! pattern lengt
-				do  ii=1,PLp(L-1)                          ! pattern length
-					E_F_1r(:,ii,i,ip)=E_Fr(:,ii,i)
-					E_F_1i(:,ii,i,ip)=E_Fi(:,ii,i)
-				enddo
-			enddo
+            do i=1,PLt(L-1)                          ! pattern lengt
+                do  ii=1,PLp(L-1)                          ! pattern length
+                    E_F_1r(:,ii,i,ip)=E_Fr(:,ii,i)
+                    E_F_1i(:,ii,i,ip)=E_Fi(:,ii,i)
+                enddo
+            enddo
 
 2110    continue        !subdomains
-	end if
+    end if
 
     ! in this mode we save all outputs necessary for comparison to the results of a stand-alone 
     ! unit-tester:
@@ -610,26 +638,26 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
     end if   
 
     if( (is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)).eqv..TRUE. ) then !.OR.(is_cmd_arg_present("--gpu4").eqv..TRUE..AND.is_cmd_arg_present("--gpu5").eqv..TRUE.) ) then
-		dims = shape(e_f_1r)
-		dims(4) = dims(4) + 4
-		
-		if( is_cmd_arg_present("--gpu4") ) then
-			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
-			rc = GetDeviceArray(e_f_1r, dims, size(dims), d_e_f_1r_out)
-			print *, 'GetDeviceArray() returned: ', rc
+        dims = shape(e_f_1r)
+        dims(4) = dims(4) + 4
+        
+        if( is_cmd_arg_present("--gpu4") ) then
+            print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
+            rc = GetDeviceArray(e_f_1r, dims, size(dims), d_e_f_1r_out)
+            print *, 'GetDeviceArray() returned: ', rc
 
-			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
-			rc = GetDeviceArray(e_f_1i, dims, size(dims), d_e_f_1i_out)
-			print *, 'GetDeviceArray() returned: ', rc
-		end if
+            print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
+            rc = GetDeviceArray(e_f_1i, dims, size(dims), d_e_f_1i_out)
+            print *, 'GetDeviceArray() returned: ', rc
+        end if
 
-		!if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1) ) then
-			write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
-			call SaveArray(e_f_1r, dims, size(dims), fileName)
-			
-			write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1i", L, ".arr",char(0)
-			call SaveArray(e_f_1i, dims, size(dims), fileName)
-		!end if
+        !if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1) ) then
+            write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
+            call SaveArray(e_f_1r, dims, size(dims), fileName)
+            
+            write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1i", L, ".arr",char(0)
+            call SaveArray(e_f_1i, dims, size(dims), fileName)
+        !end if
     end if
    
     return
@@ -835,9 +863,9 @@ USE UnitTestUtilsDecl
     integer :: temp_buffer(0:9)
     real(wp) :: temp_rbuffer(0:9)
 
-	integer :: GetDeviceArray
-	integer :: SetDeviceArray
-	integer*8 :: d_tempr_in, d_tempi_in, d_tempr_out, d_tempi_out  
+    integer :: GetDeviceArray
+    integer :: SetDeviceArray
+    integer*8 :: d_tempr_in, d_tempi_in, d_tempr_out, d_tempi_out  
 
     allocate(tempr_t(3, plp(l-1), plt(l-1), (ipe(l) - ipb(l) + 1) / 4))
     allocate(tempi_t(3, plp(l-1), plt(l-1), (ipe(l) - ipb(l) + 1) / 4))
@@ -852,21 +880,21 @@ USE UnitTestUtilsDecl
     end if   
     ! in this mode we save all inputs necessary for a stand-alone unit tester:     
 
-			!call SLEEP(2)
+            !call SLEEP(2)
 
     if( is_cmd_arg_present("--save_inputs").and.(req_serialize.eq.1) ) then
         ! ipb(l), ipe(l), iColt, plp(l-1), plt(l-1)
 
-		if( (is_cmd_arg_present("--gpu4").eqv..TRUE.) ) then
-			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
-			rc = GetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r)
-			print *, 'GetDeviceArray() returned: ', rc
+        if( (is_cmd_arg_present("--gpu4").eqv..TRUE.) ) then
+            print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
+            rc = GetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r)
+            print *, 'GetDeviceArray() returned: ', rc
 
-			print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
-			rc = GetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i)
-			print *, 'GetDeviceArray() returned: ', rc
-			
-		end if
+            print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
+            rc = GetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i)
+            print *, 'GetDeviceArray() returned: ', rc
+            
+        end if
 
         write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
         call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), fileName)
@@ -918,206 +946,211 @@ USE UnitTestUtilsDecl
         !print *, "input matix read from ", trim(fileName), " with dimensions: ", dims
     end if
 
-	if( is_cmd_arg_present("--gpu5") ) then
-		if( d_tempr.ne.0 ) then 
-			call RemoveDeviceArray(d_tempr)
-			d_tempr = 0
-		end if
-		
-		if( d_tempi.ne.0 ) then
-			call RemoveDeviceArray(d_tempi)
-			d_tempi = 0
-		end if
-		
-		if( d_e_f_1r.eq.0 ) then
-			d_e_f_1r = AddDeviceArray(shape(e_f_1r), size(shape(e_f_1r)))
-			print *, 'received device array pointer: ', d_e_f_1r
-			print *, 'SetDeviceArray() called for e_f_1r: ', loc(e_f_1r)
-			rc = SetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r)
-			print *, 'SetDeviceArray() returned: ', rc
-		end if
-		
-		if( d_e_f_1i.eq.0 ) then 
-			d_e_f_1i = AddDeviceArray(shape(e_f_1i), size(shape(e_f_1i)))
-			print *, 'received device array pointer: ', d_e_f_1i
-			print *, 'SetDeviceArray() called for e_f_1i: ', loc(e_f_1i)
-			rc = SetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i)
-			print *, 'SetDeviceArray() returned: ', rc
-		end if
-		
-		if( d_cen_pat_ccar_ip1.eq.0 ) then 
-			d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)))
-			print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
-			print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
-			rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
-			print *, 'SetDeviceArray() returned: ', rc
-		end if
-		
-		if( d_I_grid_rhat1.eq.0 ) then 
-			d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)))
-			print *, 'received device array pointer: ', d_I_grid_rhat1
-			print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
-			rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
-			print *, 'SetDeviceArray() returned: ', rc
-		end if
+    if( is_cmd_arg_present("--gpu5") ) then
+        if( d_tempr.ne.0 ) then 
+            call RemoveDeviceArray(d_tempr)
+            d_tempr = 0
+        end if
+        
+        if( d_tempi.ne.0 ) then
+            call RemoveDeviceArray(d_tempi)
+            d_tempi = 0
+        end if
+        
+        if( d_e_f_1r.eq.0 ) then
+            d_e_f_1r = AddDeviceArray(shape(e_f_1r), size(shape(e_f_1r)))
+            print *, 'received device array pointer: ', d_e_f_1r
+            print *, 'SetDeviceArray() called for e_f_1r: ', loc(e_f_1r)
+            rc = SetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r)
+            print *, 'SetDeviceArray() returned: ', rc
+        end if
+        
+        if( d_e_f_1i.eq.0 ) then 
+            d_e_f_1i = AddDeviceArray(shape(e_f_1i), size(shape(e_f_1i)))
+            print *, 'received device array pointer: ', d_e_f_1i
+            print *, 'SetDeviceArray() called for e_f_1i: ', loc(e_f_1i)
+            rc = SetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i)
+            print *, 'SetDeviceArray() returned: ', rc
+        end if
+        
+        if( d_cen_pat_ccar_ip1.eq.0 ) then 
+            d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)))
+            print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
+            print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
+            rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
+            print *, 'SetDeviceArray() returned: ', rc
+        end if
+        
+        if( d_I_grid_rhat1.eq.0 ) then 
+            d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)))
+            print *, 'received device array pointer: ', d_I_grid_rhat1
+            print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
+            rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
+            print *, 'SetDeviceArray() returned: ', rc
+        end if
 
-		d_tempr_in = 0
-		d_tempr_in = AddDeviceArray(shape(tempr), size(shape(tempr)))
-		print *, 'received device array pointer: ', d_tempr_in
+        d_tempr_in = 0
+        d_tempr_in = AddDeviceArray(shape(tempr), size(shape(tempr)))
+        print *, 'received device array pointer: ', d_tempr_in
 
-		d_tempi_in = 0
-		d_tempi_in = AddDeviceArray(shape(tempi), size(shape(tempi)))
-		print *, 'received device array pointer: ', d_tempi_in
+        d_tempi_in = 0
+        d_tempi_in = AddDeviceArray(shape(tempi), size(shape(tempi)))
+        print *, 'received device array pointer: ', d_tempi_in
 
-		d_tempr_out = 0
-		d_tempr_out = AddDeviceArray(shape(tempr), size(shape(tempr)))
-		print *, 'received device array pointer: ', d_tempr_out
+        d_tempr_out = 0
+        d_tempr_out = AddDeviceArray(shape(tempr), size(shape(tempr)))
+        print *, 'received device array pointer: ', d_tempr_out
 
-		d_tempi_out = 0
-		d_tempi_out = AddDeviceArray(shape(tempi), size(shape(tempi)))
-		print *, 'received device array pointer: ', d_tempi_out
+        d_tempi_out = 0
+        d_tempi_out = AddDeviceArray(shape(tempi), size(shape(tempi)))
+        print *, 'received device array pointer: ', d_tempi_out
 
-		write (*, 1010) d_e_f_1r
-		write (*, 1010) d_e_f_1i 
-		write (*, 1010) d_cen_pat_ccar_ip1
-		write (*, 1010) d_I_grid_rhat1 
-		write (*, 1010) d_tempr_in
-		write (*, 1010) d_tempi_in
-		write (*, 1010) d_tempr_out
-		write (*, 1010) d_tempi_out
-		print *, ipb(L)
-		print *, ipe(L)
-		print *, plp(L-1)
-		print *, plt(L-1)
-		print *, plp(0)
-		print *, plt(0)
-		print *, iColt
-		print *, NL
-		print *, k0
+        write (*, 1010) d_e_f_1r
+        write (*, 1010) d_e_f_1i 
+        write (*, 1010) d_cen_pat_ccar_ip1
+        write (*, 1010) d_I_grid_rhat1 
+        write (*, 1010) d_tempr_in
+        write (*, 1010) d_tempi_in
+        write (*, 1010) d_tempr_out
+        write (*, 1010) d_tempi_out
+        print *, ipb(L)
+        print *, ipe(L)
+        print *, plp(L-1)
+        print *, plt(L-1)
+        print *, plp(0)
+        print *, plt(0)
+        print *, iColt
+        print *, NL
+        print *, k0
 
-		1010 FORMAT (Z16)
+        1010 FORMAT (Z16)
 
-		if( (ipe(L) - ipb(L) + 1).gt.4) then
-			call agregation(d_e_f_1r, d_e_f_1i, d_cen_pat_ccar_ip1, d_I_grid_rhat1, d_tempr_in, d_tempi_in, d_tempr_out, d_tempi_out, ipb(L), ipe(L), plp(L-1), plt(L-1), plp(0), plt(0), iColt, L, NL, k0)
-		else
-			print *, "!!!!!!!! LAST LEVEL - transpose is skipped !!!!!!!!!!"
-			call agregation(d_e_f_1r, d_e_f_1i, d_cen_pat_ccar_ip1, d_I_grid_rhat1, d_tempr_out, d_tempi_out, d_tempr_out, d_tempi_out, ipb(L), ipe(L), plp(L-1), plt(L-1), plp(0), plt(0), iColt, L, NL, k0)
-		end if
+        if( (ipe(L) - ipb(L) + 1).gt.4) then
+            call agregation(d_e_f_1r, d_e_f_1i, d_cen_pat_ccar_ip1, d_I_grid_rhat1, d_tempr_in, d_tempi_in, d_tempr_out, d_tempi_out, ipb(L), ipe(L), plp(L-1), plt(L-1), plp(0), plt(0), iColt, L, NL, k0)
+        else
+            print *, "!!!!!!!! LAST LEVEL - transpose is skipped !!!!!!!!!!"
+            call agregation(d_e_f_1r, d_e_f_1i, d_cen_pat_ccar_ip1, d_I_grid_rhat1, d_tempr_out, d_tempi_out, d_tempr_out, d_tempi_out, ipb(L), ipe(L), plp(L-1), plt(L-1), plp(0), plt(0), iColt, L, NL, k0)
+        end if
+        
+        call RemoveDeviceArray(d_tempr_in)
+        call RemoveDeviceArray(d_tempi_in)
+        call RemoveDeviceArray(d_e_f_1r)
+        call RemoveDeviceArray(d_e_f_1i)
+        if(is_cmd_arg_present("--gpu_loop")) then
+            d_tempr = d_tempr_out
+            d_tempi = d_tempi_out
+        else
+            print *, 'GetDeviceArray() called for dst: ', loc(tempr)
+            rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr_out)
+            print *, 'GetDeviceArray() returned: ', rc
 
-		print *, 'GetDeviceArray() called for dst: ', loc(tempr)
-		rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr_out)
-		print *, 'GetDeviceArray() returned: ', rc
+            print *, 'GetDeviceArray() called for dst: ', loc(tempi)
+            rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi_out)
+            print *, 'GetDeviceArray() returned: ', rc
+                    
+            call RemoveDeviceArray(d_tempr_out)
+            call RemoveDeviceArray(d_tempi_out)
 
-		print *, 'GetDeviceArray() called for dst: ', loc(tempi)
-		rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi_out)
-		print *, 'GetDeviceArray() returned: ', rc
-		
-		call RemoveDeviceArray(d_tempr_in)
-		call RemoveDeviceArray(d_tempr_out)
-		call RemoveDeviceArray(d_tempi_in)
-		call RemoveDeviceArray(d_tempi_out)
-		call RemoveDeviceArray(d_e_f_1r)
-		call RemoveDeviceArray(d_e_f_1i)
-		
-		!call RemoveDeviceArray(d_e_f_1r_in)
-		!call RemoveDeviceArray(d_e_f_1i_in)
-		!d_e_f_1r_in = 0
-		!d_e_f_1i_in = 0
+            d_tempr = 0
+            d_tempi = 0
+            d_e_f_1r = 0
+            d_e_f_1i = 0
+        end if
+        
+        !call RemoveDeviceArray(d_e_f_1r_in)
+        !call RemoveDeviceArray(d_e_f_1i_in)
+        !d_e_f_1r_in = 0
+        !d_e_f_1i_in = 0
+         
+    else 
+            ill1=1
+            ill2=(ipe(l)-ipb(l)+1)/4
+            do ill=ill1,ill2
+                ipb1(ill)=(ill-1)*4+ipb(l)
+                ipe1(ill)=ill*4+ipb(l)-1
+            enddo
 
-		d_tempr = 0
-		d_tempi = 0
-		d_e_f_1r = 0
-		d_e_f_1i = 0
-		 
-	else 
-			ill1=1
-			ill2=(ipe(l)-ipb(l)+1)/4
-			do ill=ill1,ill2
-				ipb1(ill)=(ill-1)*4+ipb(l)
-				ipe1(ill)=ill*4+ipb(l)-1
-			enddo
+            tempr=0
+            tempi=0
 
-			tempr=0
-			tempi=0
+            CALL CPU_TIME(T0)
+        !!$acc region
 
-			CALL CPU_TIME(T0)
-		!!$acc region
+        !!$acc kernels present(tempr,tempi,E_f_1r,E_f_1i,I_grid_rhat1,cen_pat_ccar_ip1)
+        !$acc kernels  loop gang worker(64) vector present(tempr,tempi,E_f_1r,E_f_1i,I_grid_rhat1,cen_pat_ccar_ip1) 
 
-		!!$acc kernels present(tempr,tempi,E_f_1r,E_f_1i,I_grid_rhat1,cen_pat_ccar_ip1)
-		!$acc kernels  loop gang worker(64) vector present(tempr,tempi,E_f_1r,E_f_1i,I_grid_rhat1,cen_pat_ccar_ip1) 
+        !!$acc kernels present(tempr,tempi,E_f_1r,E_f_1i)
+            do 211 ill=ill1,ill2
+                do 25 ii=1,PLp(L-1)                          ! pattern length
+                    do 33 i=1,PLt(L-1)                          ! pattern lengt
+                        tempr1=0!tempr(1,ill,ii,i)
+                        tempr2=0!tempr(2,ill,ii,i)
+                        tempr3=0!tempr(3,ill,ii,i)
+                        tempi1=0!tempi(1,ill,ii,i)
+                        tempi2=0!tempi(2,ill,ii,i)
+                        tempi3=0!tempi(3,ill,ii,i)
+                        !do ip=ipb1(ill),ipe1(ill)
+        !$acc loop vector 
+                        do ip1=1,4
+                            ip=ipb(l)+(ill-1)*4+ip1-1
+                            scalF=      I_grid_rhat1(1,ii,i,l-1,icolt)*cen_pat_ccar_ip1(1,l,ip)
+                            scalF=scalF+I_grid_rhat1(2,ii,i,l-1,icolt)*cen_pat_ccar_ip1(2,l,ip)
+                            scalF=scalF+I_grid_rhat1(3,ii,i,l-1,icolt)*cen_pat_ccar_ip1(3,l,ip)
+                            scalF=k0*scalF
 
-		!!$acc kernels present(tempr,tempi,E_f_1r,E_f_1i)
-			do 211 ill=ill1,ill2
-				do 25 ii=1,PLp(L-1)                          ! pattern length
-					do 33 i=1,PLt(L-1)                          ! pattern lengt
-						tempr1=0!tempr(1,ill,ii,i)
-						tempr2=0!tempr(2,ill,ii,i)
-						tempr3=0!tempr(3,ill,ii,i)
-						tempi1=0!tempi(1,ill,ii,i)
-						tempi2=0!tempi(2,ill,ii,i)
-						tempi3=0!tempi(3,ill,ii,i)
-						!do ip=ipb1(ill),ipe1(ill)
-		!$acc loop vector 
-						do ip1=1,4
-							ip=ipb(l)+(ill-1)*4+ip1-1
-							scalF=      I_grid_rhat1(1,ii,i,l-1,icolt)*cen_pat_ccar_ip1(1,l,ip)
-							scalF=scalF+I_grid_rhat1(2,ii,i,l-1,icolt)*cen_pat_ccar_ip1(2,l,ip)
-							scalF=scalF+I_grid_rhat1(3,ii,i,l-1,icolt)*cen_pat_ccar_ip1(3,l,ip)
-							scalF=k0*scalF
+                            Expjk_r=COS(scalF)
+                            Expjk_i=SIN(scalF)
+                
+                            e_f_1_r1=(E_f_1r(1,ii,i,ip))
+                            e_f_1_r2=(E_f_1r(2,ii,i,ip))
+                            e_f_1_r3=(E_f_1r(3,ii,i,ip))
+                            e_f_1_i1=(E_f_1i(1,ii,i,ip))
+                            e_f_1_i2=(E_f_1i(2,ii,i,ip))
+                            e_f_1_i3=(E_f_1i(3,ii,i,ip))
 
-							Expjk_r=COS(scalF)
-							Expjk_i=SIN(scalF)
-				
-							e_f_1_r1=(E_f_1r(1,ii,i,ip))
-							e_f_1_r2=(E_f_1r(2,ii,i,ip))
-							e_f_1_r3=(E_f_1r(3,ii,i,ip))
-							e_f_1_i1=(E_f_1i(1,ii,i,ip))
-							e_f_1_i2=(E_f_1i(2,ii,i,ip))
-							e_f_1_i3=(E_f_1i(3,ii,i,ip))
+                            temp_r1=e_f_1_r1*expjk_r-e_f_1_i1*expjk_i
+                            temp_r2=e_f_1_r2*expjk_r-e_f_1_i2*expjk_i
+                            temp_r3=e_f_1_r3*expjk_r-e_f_1_i3*expjk_i
+                            temp_i1=e_f_1_r1*expjk_i+e_f_1_i1*expjk_r
+                            temp_i2=e_f_1_r2*expjk_i+e_f_1_i2*expjk_r
+                            temp_i3=e_f_1_r3*expjk_i+e_f_1_i3*expjk_r
+                            !temp_r1 = cen_pat_ccar_ip1(1, l, ip)
+                            !temp_r2 = cen_pat_ccar_ip1(2, l, ip)
+                            !temp_r3 = cen_pat_ccar_ip1(3, l, ip)
 
-							temp_r1=e_f_1_r1*expjk_r-e_f_1_i1*expjk_i
-							temp_r2=e_f_1_r2*expjk_r-e_f_1_i2*expjk_i
-							temp_r3=e_f_1_r3*expjk_r-e_f_1_i3*expjk_i
-							temp_i1=e_f_1_r1*expjk_i+e_f_1_i1*expjk_r
-							temp_i2=e_f_1_r2*expjk_i+e_f_1_i2*expjk_r
-							temp_i3=e_f_1_r3*expjk_i+e_f_1_i3*expjk_r
-							!temp_r1 = cen_pat_ccar_ip1(1, l, ip)
-							!temp_r2 = cen_pat_ccar_ip1(2, l, ip)
-							!temp_r3 = cen_pat_ccar_ip1(3, l, ip)
+                      
+                            tempr1=tempr1+temp_r1 ! pattern phase compensated
+                            tempr2=tempr2+temp_r2 ! pattern phase compensated
+                            tempr3=tempr3+temp_r3 ! pattern phase compensated
+                            tempi1=tempi1+temp_i1 ! pattern phase compensated
+                            tempi2=tempi2+temp_i2 ! pattern phase compensated
+                            tempi3=tempi3+temp_i3 ! pattern phase compensated
+                            !tempi1 = I_grid_rhat1(1,ii,i,l-1,icolt) ! pattern phase compensated
+                            !tempi2 = I_grid_rhat1(2,ii,i,l-1,icolt) ! pattern phase compensated
+                            !tempi3 = I_grid_rhat1(3,ii,i,l-1,icolt) ! pattern phase compensated
+                        enddo
+                      
+                        tempr(1,ill,ii,i)=tempr1
+                        tempr(2,ill,ii,i)=tempr2
+                        tempr(3,ill,ii,i)=tempr3
+                        tempi(1,ill,ii,i)=tempi1
+                        tempi(2,ill,ii,i)=tempi2
+                        tempi(3,ill,ii,i)=tempi3
+                      
+                        tempr_t(1,ii,i,ill)=tempr1
+                        tempr_t(2,ii,i,ill)=tempr2
+                        tempr_t(3,ii,i,ill)=tempr3
+                        tempi_t(1,ii,i,ill)=tempi1
+                        tempi_t(2,ii,i,ill)=tempi2
+                        tempi_t(3,ii,i,ill)=tempi3
 
-					  
-							tempr1=tempr1+temp_r1 ! pattern phase compensated
-							tempr2=tempr2+temp_r2 ! pattern phase compensated
-							tempr3=tempr3+temp_r3 ! pattern phase compensated
-							tempi1=tempi1+temp_i1 ! pattern phase compensated
-							tempi2=tempi2+temp_i2 ! pattern phase compensated
-							tempi3=tempi3+temp_i3 ! pattern phase compensated
-							!tempi1 = I_grid_rhat1(1,ii,i,l-1,icolt) ! pattern phase compensated
-							!tempi2 = I_grid_rhat1(2,ii,i,l-1,icolt) ! pattern phase compensated
-							!tempi3 = I_grid_rhat1(3,ii,i,l-1,icolt) ! pattern phase compensated
-						enddo
-					  
-						tempr(1,ill,ii,i)=tempr1
-						tempr(2,ill,ii,i)=tempr2
-						tempr(3,ill,ii,i)=tempr3
-						tempi(1,ill,ii,i)=tempi1
-						tempi(2,ill,ii,i)=tempi2
-						tempi(3,ill,ii,i)=tempi3
-					  
-						tempr_t(1,ii,i,ill)=tempr1
-						tempr_t(2,ii,i,ill)=tempr2
-						tempr_t(3,ii,i,ill)=tempr3
-						tempi_t(1,ii,i,ill)=tempi1
-						tempi_t(2,ii,i,ill)=tempi2
-						tempi_t(3,ii,i,ill)=tempi3
-
-		33          continue
-		25      continue
-		211 continue        !subdomains
-		!!$acc end region
-		!$acc end kernels 
-	end if
-	
+        33          continue
+        25      continue
+        211 continue        !subdomains
+        !!$acc end region
+        !$acc end kernels 
+    end if
+    
     CALL CPU_TIME(T1)
     dt10=t1-t0
     print *, 'TIMING: aggregation time for level', L, ' was ', dt10, 'sec'
@@ -1167,6 +1200,7 @@ integer ill,ill1,ill2
 integer isize,istat
 integer ind(1000000)
 integer rc
+integer :: GetDeviceArray
 
 character(len=128) :: fileName
 integer, allocatable :: dims(:)
@@ -1180,6 +1214,15 @@ integer, allocatable :: dims(:)
         endif
     ind(ip)=ill
     enddo
+    if(is_cmd_arg_present("--gpu_loop")) then
+            print *, 'GetDeviceArray() called for dst: ', loc(tempr)
+            rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
+            print *, 'GetDeviceArray() returned: ', rc
+
+            print *, 'GetDeviceArray() called for dst: ', loc(tempi)
+            rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
+            print *, 'GetDeviceArray() returned: ', rc
+    end if                
 !$acc update host(tempr,tempi)
 
     !isize=3*((ipe(l)-ipb(l)+1)/4)*plp(l-1)*plt(l-1)
@@ -1200,18 +1243,18 @@ integer, allocatable :: dims(:)
           enddo
 !!$acc end kernels 
 !!$acc end region
-	if( d_cen_pat_ccar_ip1.ne.0 ) then 
-		call RemoveDeviceArray(d_cen_pat_ccar_ip1);
-		print *, 'RemoveDeviceArray() returned: ', rc
-		d_cen_pat_ccar_ip1 = 0
-	end if
-	
-	if( d_I_grid_rhat1.ne.0 ) then 
-		call RemoveDeviceArray(d_I_grid_rhat1);
-		print *, 'RemoveDeviceArray() returned: ', rc
-		d_I_grid_rhat1 = 0
-	end if
-	
+    if( d_cen_pat_ccar_ip1.ne.0 ) then 
+        call RemoveDeviceArray(d_cen_pat_ccar_ip1);
+        print *, 'RemoveDeviceArray() returned: ', rc
+        d_cen_pat_ccar_ip1 = 0
+    end if
+    
+    if( d_I_grid_rhat1.ne.0 ) then 
+        call RemoveDeviceArray(d_I_grid_rhat1);
+        print *, 'RemoveDeviceArray() returned: ', rc
+        d_I_grid_rhat1 = 0
+    end if
+    
     write (fileName, "(A9,I1,A4,A1)"), "data/Ucar", L, ".arr",char(0)
     
     dims = shape(Ucar)
@@ -1300,6 +1343,13 @@ real(WP) :: dtl(5,20)
 CALL CPU_TIME(T0)
           ALLOCATE(tempr(3,isize))
           ALLOCATE(tempi(3,isize))
+
+          if(is_cmd_arg_present("--gpu_loop")) then 
+        d_tempr = 0
+        d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
+        d_tempi = 0
+        d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
+          end if
           !ALLOCATE(hosttempr(3,isize))
           !ALLOCATE(hosttempi(3,isize))
           ALLOCATE(e_f_1r(3,isize))
