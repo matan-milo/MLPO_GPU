@@ -21,63 +21,77 @@ REAL(wp),DIMENSION(:,:,:), allocatable  :: cen_pat_ccar_ip1_t
 integer :: SetDeviceArray
 integer :: rc
 
-     ALLOCATE(cen_pat_ccar_ip1_t(3,nl,1:(4**(NL+1)-1)/3))
-     ALLOCATE(I_grid_rhat1_t(3,PLp(0),PLt(0),0:nl,2))
+    ALLOCATE(cen_pat_ccar_ip1_t(3,nl,1:(4**(NL+1)-1)/3))
+    ALLOCATE(I_grid_rhat1_t(3,PLp(0),PLt(0),0:nl,2))
+      
+    call begin_prof_range(3110)
+      
+    icol=1 
+    I_grid_rhat=vect3(0._wp,0._wp,0._wp)
+    I_grid_rhat1_t=0._wp
 
-
-      icol=1 
-      I_grid_rhat=vect3(0._wp,0._wp,0._wp)
-      I_grid_rhat1_t=0._wp
+    call test_array_storage(C_grid_rhat, 0)
+    stop
 
 !!$acc kernels 
-      do ii=1,PLp(NL)
-       do i=1,PLt(NL)
-        I_grid_rhat1_t(1,ii,i,nl,icol)=C_grid_rhat(ii,i)%xx
-        I_grid_rhat1_t(2,ii,i,nl,icol)=C_grid_rhat(ii,i)%yy
-        I_grid_rhat1_t(3,ii,i,nl,icol)=C_grid_rhat(ii,i)%zz
-       end do
-      end do
+    do i=1,PLt(NL)
+        do ii=1,PLp(NL)
+            !C_grid_rhat(i,ii)%xx = i * 3 + 0
+            !C_grid_rhat(i,ii)%yy = i * 3 + 1
+            !C_grid_rhat(i,ii)%zz = i * 3 + 2
+            I_grid_rhat1_t(1,ii,i,nl,icol)=C_grid_rhat(ii,i)%xx
+            I_grid_rhat1_t(2,ii,i,nl,icol)=C_grid_rhat(ii,i)%yy
+            I_grid_rhat1_t(3,ii,i,nl,icol)=C_grid_rhat(ii,i)%zz
+        end do
+    end do
+    
+    call end_prof_range(3110)
+    !call dump_instance(loc(C_grid_rhat))
+    !stop
 !!$acc end kernels
 
-      do 20  L=NL,1,(-1)                        ! for all Levels
-       PRINT *,'L=',L
-       icolt=3-icol 
+    do 20  L=NL,1,(-1)                        ! for all Levels
+    call begin_prof_range(3115)
+    PRINT *,'L=',L
+    icolt=3-icol 
 
-       !grid of directions at level (L-1)
-       dth=Ang/(PLt(L-1)-1-2*NP)              ! theta increment at level L-1
-       dph=Ang_phi/(PLp(L-1)-1-2*NP)              ! phi increment at level L-1
+    !grid of directions at level (L-1)
+    dth=Ang/(PLt(L-1)-1-2*NP)              ! theta increment at level L-1
+    dph=Ang_phi/(PLp(L-1)-1-2*NP)              ! phi increment at level L-1
 
-       do 7 ii=1,PLp(L-1)
+    do 7 ii=1,PLp(L-1)
         ph=(ii-1-NP)*dph+Phi_offset
-       do 8 i=1,PLt(L-1)
-        th=(i-1-NP)*dth                 ! Observation angle
-        I_grid_rhat(icolt,ii,i)=coor_car_de(coord_spher(1._wp,th,ph))
-    8  continue              
-    7  continue
+        do 8 i=1,PLt(L-1)
+            th=(i-1-NP)*dth                 ! Observation angle
+            I_grid_rhat(icolt,ii,i)=coor_car_de(coord_spher(1._wp,th,ph))
+    8   continue              
+  7 continue
 !!$acc kernels 
 !!$acc region
-       do  ii=1,PLp(L-1)
-       do  i=1,PLt(L-1)
-        I_grid_rhat1_t(1,ii,i,l-1,icolt)=I_grid_rhat(icolt,ii,i)%xx
-        I_grid_rhat1_t(2,ii,i,l-1,icolt)=I_grid_rhat(icolt,ii,i)%yy
-        I_grid_rhat1_t(3,ii,i,l-1,icolt)=I_grid_rhat(icolt,ii,i)%zz
+    do  ii=1,PLp(L-1)
+        do  i=1,PLt(L-1)
+            I_grid_rhat1_t(1,ii,i,l-1,icolt)=I_grid_rhat(icolt,ii,i)%xx
+            I_grid_rhat1_t(2,ii,i,l-1,icolt)=I_grid_rhat(icolt,ii,i)%yy
+            I_grid_rhat1_t(3,ii,i,l-1,icolt)=I_grid_rhat(icolt,ii,i)%zz
+        enddo
     enddo
+    do ip=ipb(L),ipe(L)
+        cen_pat_ccar_ip1_t(1,l,ip)=cen_pat_ccar_ip(ip)%xx
+        cen_pat_ccar_ip1_t(2,l,ip)=cen_pat_ccar_ip(ip)%yy
+        cen_pat_ccar_ip1_t(3,l,ip)=cen_pat_ccar_ip(ip)%zz
     enddo
-          do ip=ipb(L),ipe(L)
-          cen_pat_ccar_ip1_t(1,l,ip)=cen_pat_ccar_ip(ip)%xx
-          cen_pat_ccar_ip1_t(2,l,ip)=cen_pat_ccar_ip(ip)%yy
-          cen_pat_ccar_ip1_t(3,l,ip)=cen_pat_ccar_ip(ip)%zz
-      enddo
 
-        icol=icolt 
+    icol=icolt 
 
 !!$acc end kernels
 !!$acc end region
     !enddo
-   20 continue          !levels
-
+    call end_prof_range(3115)
+ 20 continue          !levels
+call begin_prof_range(3120)
 I_grid_rhat1=I_grid_rhat1_t
 cen_pat_ccar_ip1=cen_pat_ccar_ip1_t
+call end_prof_range(3120)
 !$acc update  device (I_grid_rhat1,cen_pat_ccar_ip1)
 !!$acc kernels 
 !!$acc end kernels
@@ -692,7 +706,7 @@ end
 ! demonstration of the unit-testing utillities library:
 ! ----------------------------------------------------------------------------------------------------------------------------
 
-subroutine test_array_storage(e_f_1r, levelIndex)
+subroutine test_array_storage(grid1, levelIndex)
 use UnitTestUtilsDecl
 use config_obs
 
@@ -710,69 +724,85 @@ use config_obs
 !end interface
     !IMPLICIT NONE
     character(len = 128) :: fileName, path
-    real*8, dimension(:,:,:,:) :: e_f_1r
-    real*8, dimension(:,:,:,:), allocatable :: e_f_2r
-    real*8, dimension(:,:,:,:), allocatable :: e_f_3r
+    type(vect3), dimension(:,:) :: grid1
+    type(vect3), dimension(:,:), allocatable :: grid2
+    type(vect3), dimension(:,:), allocatable :: grid3
     real*8 :: tolerance
     integer, dimension(:), allocatable :: dims
     integer :: elementSize, levelIndex, allocStat, rc
     integer*8 :: devArr
-    integer :: shape1(4), i, jj, k, l, diffCount, itrCount
+    integer :: shape1(2), k, l, diffCount, itrCount
     integer :: CmpArray
 
+    call SetTextMode(1)
+
     ! we prepare the file path:
-    write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", levelIndex, ".arr",char(0)
+    write (fileName, "(A10,I1,A4,A1)"), "data/grid1", levelIndex, ".arr",char(0)
     path = fileName//char(0)
     
     ! for test purposes only, to be compared with what we load from storage later: 
-    print *, "dimensions of e_f_1r: ", shape(e_f_1r)
+    print *, "dimensions of grid1: (", size(shape(grid1)), ")", shape(grid1)
     
     devArr = 0
-    devArr = AddDeviceArray(shape(e_f_1r), size(shape(e_f_1r)))
+    devArr = AddDeviceArrayVect3(shape(grid1), size(shape(grid1)))
     print *, 'received device array pointer: ', devArr   
    
-    print *, 'SetDeviceArray() called for src: ', loc(e_f_1r) 
-    rc = SetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), devArr)    
+    print *, 'SetDeviceArray() called for src: ', loc(grid1) 
+    rc = SetDeviceArrayVect3(grid1, shape(grid1), size(shape(grid1)), devArr)    
     print *, 'SetDeviceArray() returned: ', rc
 
     ! store the array at the path given above:
-    call SaveArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), path)
+    call SaveArrayVect3(grid1, shape(grid1), size(shape(grid1)), path)
     
     ! a program using this library will usualy first need to know the dimensions of the array to be read from storage:
     call Queryarray(elementSize, dims, path)
     
     ! it would then allocate local storage, as unfortunately FORTRAN 95 offers no simple
-    ALLOCATE(e_f_2r(dims(1), dims(2), dims(3), dims(4)), STAT=allocStat)
+    ALLOCATE(grid2(dims(1), dims(2)), STAT=allocStat)
 
     ! for debug only:
     print *, "allocating with shape: ", dims, " return code: ", allocStat
-    ALLOCATE(e_f_3r(dims(1), dims(2), dims(3), dims(4)), STAT=allocStat)
+    ALLOCATE(grid3(dims(1), dims(2)), STAT=allocStat)
     
     ! for debug only:
     print *, "allocating with shape: ", dims, " return code: ", allocStat
 
-    print *, 'GetDeviceArray() called for dst: ', loc(e_f_3r) 
-    rc = GetDeviceArray(e_f_3r, shape(e_f_3r), size(shape(e_f_3r)), devArr)
+    print *, 'GetDeviceArray() called for dst: ', loc(grid3) 
+    rc = GetDeviceArrayVect3(grid3, shape(grid3), size(shape(grid3)), devArr)
     print *, 'GetDeviceArray() returned: ', rc
     
     ! read the array from storage 
-    call LoadArray(e_f_2r, dims, size(dims), path)
+    call LoadArrayVect3(grid2, dims, size(dims), path)
     
-    if( is_cmd_arg_present("--insert_error")) e_f_2r(2, 12, 11, 3) = e_f_2r(2, 12, 11, 3) - 0.001
+    if( is_cmd_arg_present("--insert_error")) grid2(11, 3)%xx = grid2(11, 3)%xx - 0.001
+    if( is_cmd_arg_present("--insert_error")) grid2(11, 3)%yy = grid2(11, 3)%yy - 0.001
+    if( is_cmd_arg_present("--insert_error")) grid2(11, 3)%zz = grid2(11, 3)%zz - 0.001
 
     ! path for debug duplicate, see below:
-    write (fileName, "(A11,I1,A4,A1)"), "data/e_f_2r", levelIndex, ".arr",char(0)
+    write (fileName, "(A10,I1,A4,A1)"), "data/grid2", levelIndex, ".arr",char(0)
     path = fileName//char(0)
     
     ! testing only - comparison of the source array with its copy loaded from storage:
-    print *, "dimensions of e_f_1r: ", shape(e_f_2r)
-    if(sum(abs(e_f_1r-e_f_3r)).ne.0) then
-        print *, "ERROR: arrays not equal. diff is: ", sum(abs(e_f_1r-e_f_2r))
+    print *, "dimensions of grid2: ", shape(grid2)
+    if(sum(abs(grid1(:,:)%xx - grid3(:, :)%xx)).ne.0) then
+        print *, "ERROR: arrays not equal in x. diff is: ", sum(abs(grid1(:, :)%xx - grid3(:, :)%xx))
     else
         print *, "SUCCESS"
     endif
 
-    shape1 = shape(e_f_1r)
+    if(sum(abs(grid1(:,:)%yy - grid3(:, :)%yy)).ne.0) then
+        print *, "ERROR: arrays not equal in y. diff is: ", sum(abs(grid1(:, :)%yy - grid3(:, :)%yy))
+    else
+        print *, "SUCCESS"
+    endif
+
+    if(sum(abs(grid1(:,:)%zz - grid3(:, :)%zz)).ne.0) then
+        print *, "ERROR: arrays not equal in z. diff is: ", sum(abs(grid1(:, :)%zz - grid3(:, :)%zz))
+    else
+        print *, "SUCCESS"
+    endif
+
+    shape1 = shape(grid1)
     !li = shape(e_f_1r)(4)
     !lj = shape(e_f_1r)(3)
     !lk = shape(e_f_1r)(2)
@@ -781,38 +811,56 @@ use config_obs
     itrCount = 0
     zeroCount = 0  
     zeroCountInc = 0
-    do i=1,shape1(4)
-        do jj=1,shape1(3)
             do k=1, shape1(2)
                 do l=1, shape1(1)
                     itrCount = itrCount + 1
-                    if( e_f_1r(l, k, jj, i).eq.0) zeroCount = zeroCount + zeroCountInc
-                    if((e_f_1r(l, k, jj, i) - e_f_3r(l, k, jj, i)).ne.0) then 
+                    if( grid1(l, k)%xx.eq.0) zeroCount = zeroCount + zeroCountInc
+                    if((grid1(l, k)%xx - grid3(l, k)%xx).ne.0) then 
                         diffCount = diffCount + 1
                         zeroCountInc = 1
                         if(diffCount.lt.100) then
-                            print *, "difference ", diffCount, " at element ", itrCount, " (",l,k,jj,i,") : ", e_f_1r(l, k, jj, i), "/", e_f_3r(l, k, jj, i)
+                            print *, "difference ", diffCount, " at element ", itrCount, " (",l,k,") : ", grid1(l, k)%xx, "/", grid3(l, k)%xx
                         end if
                     end if
-                    if(mod(itrCount, 1000).eq.1) e_f_3r(l, k, jj, i) = e_f_1r(l, k, jj, i)*1.0001
+                    !if(mod(itrCount, 1000).eq.1) grid3(l, k)%xx = grid1(l, k)%xx * 1.0001
+                    
+                    !itrCount = itrCount + 1
+                    if( grid1(l, k)%yy.eq.0) zeroCount = zeroCount + zeroCountInc
+                    if((grid1(l, k)%yy - grid3(l, k)%yy).ne.0) then 
+                        diffCount = diffCount + 1
+                        zeroCountInc = 1
+                        if(diffCount.lt.100) then
+                            print *, "difference ", diffCount, " at element ", itrCount, " (",l,k,") : ", grid1(l, k)%yy, "/", grid3(l, k)%yy
+                        end if
+                    end if
+                    !if(mod(itrCount, 1000).eq.1) grid3(l, k)%yy = grid1(l, k)%yy * 1.0001
+                    
+                    !itrCount = itrCount + 1
+                    if( grid1(l, k)%zz.eq.0) zeroCount = zeroCount + zeroCountInc
+                    if((grid1(l, k)%zz - grid3(l, k)%zz).ne.0) then 
+                        diffCount = diffCount + 1
+                        zeroCountInc = 1
+                        if(diffCount.lt.100) then
+                            print *, "difference ", diffCount, " at element ", itrCount, " (",l,k,") : ", grid1(l, k)%zz, "/", grid3(l, k)%zz
+                        end if
+                    end if
+                    !if(mod(itrCount, 1000).eq.1) grid3(l, k)%zz = grid1(l, k)%zz * 1.0001
                 end do
             end do
-        end do         
-    end do
     print *, "ERRORS FOUND: ", diffCount, "/", zeroCount, "/", product(shape1)
 
     print *, 'current tolerance: ', GetTolerance()
     tolerance = 0.00001
     call SetTolerance(tolerance)
 
-    rc = CmpArray(e_f_1r, e_f_3r, shape(e_f_1r), shape(e_f_3r), size(shape(e_f_1r)), size(shape(e_f_3r)))
+    rc = CmpArray(grid1, grid3, shape(grid1), shape(grid3), size(shape(grid1)), size(shape(grid3)))
     print *, 'current tolerance: ', GetTolerance()
     print *, 'diff count: ', GetDiffCount()
     print *, 'first diff: ', GetFirstDiff() 
     print *, 'CmpArray returned: ', rc
     ! more testing, this is not necessary in realtime. we write what we loaded,
     ! in order to compare using file diff.  
-    call SaveArray(e_f_2r, shape(e_f_2r), size(shape(e_f_2r)), path)
+    call SaveArrayVect3(grid2, shape(grid2), size(shape(grid2)), path)
 
     if(devArr.ne.0) then
         call RemoveDeviceArray(devArr)
@@ -1357,20 +1405,22 @@ CALL CPU_TIME(T0)
           ALLOCATE(e_f_temp(3,isize))
 
     icol=1
-CALL CPU_TIME(T1)
+    CALL CPU_TIME(T1)
     print*,' time for allocation:',t1-t0
-CALL CPU_TIME(T0)
-call begin_prof_range(31)
+    CALL CPU_TIME(T0)
+    call begin_prof_range(310)
 !$acc data create(tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
-          call gen_coeff(I_grid_rhat1,cen_pat_ccar_ip1)
-CALL CPU_TIME(T1)
+    call gen_coeff(I_grid_rhat1,cen_pat_ccar_ip1)
+    call end_prof_range(310)
+    CALL CPU_TIME(T1)
     print*,' time for gen_coeff:',t1-t0
-CALL CPU_TIME(T0)
+    CALL CPU_TIME(T0)
+    call begin_prof_range(315)
     call iterative_0_phase(nl,icol,tempr,tempi)
-CALL CPU_TIME(T1)
+    call end_prof_range(315)
+    CALL CPU_TIME(T1)
     print*,' time for phase_0:',t1-t0
-call end_prof_range(31)
-call begin_prof_range(32)
+    call begin_prof_range(32)
 !   print*,' here is in iter....'
 !!$acc data create(tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
       do 20 L=NL,1,(-1)                        ! for all Levels

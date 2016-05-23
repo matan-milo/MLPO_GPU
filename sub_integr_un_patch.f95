@@ -209,7 +209,7 @@ CALL CPU_TIME(T1)
 	print*,' plt(nl)=',plt(nl)
 	print*,' size gpu=',(ipe(nl)-ipb(nl))*plp(nl)*plt(nl)*3*16
 
-    if( is_cmd_arg_present("--gpu0")) then
+    if( is_cmd_arg_present("--gpuSI")) then
 		d_C_grid_rhat1 = 0
                 call begin_prof_range(221)
 		d_C_grid_rhat1 = AddDeviceArray(shape(C_grid_rhat1), size(shape(C_grid_rhat1)))
