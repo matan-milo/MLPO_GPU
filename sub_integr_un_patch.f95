@@ -140,7 +140,7 @@ CALL CPU_TIME(T1)
 ! Uc
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-    req_serialize = is_serialize_stage(0) 
+    req_serialize = is_serialize_stage_name("SI") 
 
     call begin_prof_range(22)
 

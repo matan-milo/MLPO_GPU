@@ -87,6 +87,10 @@ INTERFACE is_serialize_stage
     MODULE PROCEDURE is_serialize_stage
 END INTERFACE
 
+INTERFACE is_serialize_stage_name
+    MODULE PROCEDURE is_serialize_stage_name
+END INTERFACE
+
 CONTAINS
 
 
@@ -104,7 +108,32 @@ function is_serialize_stage(curr_stage) result(rc)
     read(cmdVal,*) req_stage
 
     if( req_stage.eq.curr_stage ) then
-        print *, "requested stage is", curr_stage
+        print *, "requested stage is ", curr_stage
+        rc = 1
+    end if
+
+    return
+
+end function
+
+function is_serialize_stage_name(curr_stage) result(rc)
+!IMPLICIT NONE
+    character curr_stage*(*)
+    integer :: rc
+    character(len=128) :: req_stage
+    character(len=128) :: cmdVal
+
+    rc = get_cmd_arg_val("--stage", cmdVal)
+    print *, 'received command line value stage = ', cmdVal
+    if(rc.eq.(-1)) then
+        rc = 0
+        return
+    end if
+
+    rc = 0
+    print *, trim(cmdVal), " == ", curr_stage, "?"
+    if( cmdVal.eq.curr_stage ) then
+        print *, "requested stage is ", curr_stage
         rc = 1
     end if
 
