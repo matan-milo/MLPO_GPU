@@ -19,7 +19,7 @@ REAL(wp),DIMENSION(:,:,:,:,:), allocatable  :: I_grid_rhat1_t
 REAL(wp),DIMENSION(:,:,:), allocatable  :: cen_pat_ccar_ip1_t
 
 integer :: rc, req_serialize
-character(len=128) :: path
+character(len=128) :: path, val
 integer :: int_arr(NL)
 real(wp) :: real_arr(10)
 
@@ -111,16 +111,18 @@ integer :: dims_I_grid(5)
     if(is_cmd_arg_present("--gpu0")) then
         dims_cen_pat(:) = (/3, nl, (4**(NL+1)-1)/3/)    
         dims_I_grid(:) = (/3,PLp(0),PLt(0),nl+1,2/)
-
+        
         !copy inputs of this satge to GPU: 
-        d_cen_pat_ccar_ip = AddDeviceArrayVect3(shape(cen_pat_ccar_ip), size(shape(cen_pat_ccar_ip)))
+        val = 'd_cen_pat_ccar_ip'//char(0)
+        d_cen_pat_ccar_ip = AddDeviceArrayVect3(shape(cen_pat_ccar_ip), size(shape(cen_pat_ccar_ip)), val)
         print *, 'received device array pointer: ', d_cen_pat_ccar_ip
 
         print *, 'SetDeviceArray() called for cen_pat_ccar_ip: ', loc(cen_pat_ccar_ip)
         rc = SetDeviceArrayVect3(cen_pat_ccar_ip, shape(cen_pat_ccar_ip), size(shape(cen_pat_ccar_ip)), d_cen_pat_ccar_ip)
         print *, 'SetDeviceArray() returned: ', rc
         
-        d_C_grid_rhat = AddDeviceArrayVect3(shape(C_grid_rhat), size(shape(C_grid_rhat)))
+        val = 'd_C_grid_rhat'//char(0)
+        d_C_grid_rhat = AddDeviceArrayVect3(shape(C_grid_rhat), size(shape(C_grid_rhat)), val)
         print *, 'received device array pointer: ', d_C_grid_rhat
 
         print *, 'SetDeviceArray() called for C_grid_rhat: ', loc(C_grid_rhat)
@@ -128,19 +130,21 @@ integer :: dims_I_grid(5)
         print *, 'SetDeviceArray() returned: ', rc
 
         !allocate output arrays on GPU:
-        d_cen_pat_ccar_ip1 = AddDeviceArray(dims_cen_pat, size(dims_cen_pat))
+        val = 'd_cen_pat_ccar_ip1'//char(0)
+        d_cen_pat_ccar_ip1 = AddDeviceArray(dims_cen_pat, size(dims_cen_pat), val)
         print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
          
-        d_I_grid_rhat1 = AddDeviceArray(dims_I_grid, size(dims_I_grid))
+        val = 'd_I_grid_rhat1'//char(0)
+        d_I_grid_rhat1 = AddDeviceArray(dims_I_grid, size(dims_I_grid), val)
         print *, 'received device array pointer: ', d_I_grid_rhat1
 
         !run on GPU:
         call iterative_0_phase_seg_1(d_cen_pat_ccar_ip, d_C_grid_rhat, d_cen_pat_ccar_ip1, d_I_grid_rhat1, ipb, ipe, PLp, PLt, iCol, NL, Ang_phi, Ang, Phi_offset, NP)        
 
         !remove stage inputs from GPU:
-        !call RemoveDeviceArray(d_cen_pat_ccar_ip)
+        call RemoveDeviceArray(d_cen_pat_ccar_ip)
 
-        !call RemoveDeviceArray(d_C_grid_rhat)
+        call RemoveDeviceArray(d_C_grid_rhat)
 
         !in case next stage is not on GPU, reload the outputs back to host:
         if((is_cmd_arg_present("--gpu1").eqv..FALSE.).OR.(is_cmd_arg_present("--gpu5").eqv..FALSE.)) then
@@ -219,7 +223,8 @@ integer :: dims_I_grid(5)
         if( is_cmd_arg_present("--gpu1").OR.is_cmd_arg_present("--gpu4").OR.is_cmd_arg_present("--gpu5") ) then
             ! null device pointers mean that this stage was not done on GPU, so download arrays: 
             if(d_cen_pat_ccar_ip1.eq.0) then
-                d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)))
+                val = 'd_cen_pat_ccar_ip1'//char(0)
+                d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), val)
                 print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
                 print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
                 rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
@@ -227,7 +232,8 @@ integer :: dims_I_grid(5)
             end if
 
             if(d_I_grid_rhat1.eq.0) then
-                d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)))
+                val = 'd_I_grid_rhat1'//char(0)
+                d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)), val)
                 print *, 'received device array pointer: ', d_I_grid_rhat1
                 print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
                 rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
@@ -269,7 +275,7 @@ IMPLICIT NONE
     integer :: GetDeviceArray
     integer :: SetDeviceArray
     integer :: ReshapeDeviceArray
-    character(len=128) :: path
+    character(len=128) :: path, val
     integer :: dims_init(2)
     integer :: dims_temp(4)
     integer :: SetDeviceArrayComplex
@@ -293,7 +299,8 @@ IMPLICIT NONE
 
         !copy inputs of this satge to GPU: 
         print *, 'calling AddDeviceArrayComplex for Ucar: ', loc(Ucar)
-        d_Ucar = AddDeviceArrayComplex(shape(Ucar), size(shape(Ucar)))
+        val = 'd_Ucar'//char(0)
+        d_Ucar = AddDeviceArrayComplex(shape(Ucar), size(shape(Ucar)), val)
         print *, 'received device array pointer: ', d_Ucar
 
         print *, 'SetDeviceArray() called for Ucar: ', loc(Ucar)
@@ -303,13 +310,15 @@ IMPLICIT NONE
         dims_init = (/3, iSize/)
         dims_temp = (/3, ipe(l) - ipb(l) + 1,plp(l), plt(l)/)
 
-        d_tempr = AddDeviceArray(dims_init, size(dims_init)) 
+        val = 'd_tempr'//char(0)
+        d_tempr = AddDeviceArray(dims_init, size(dims_init), val) 
         !d_tempr = AddDeviceArray(dims_temp, size(dims_temp))
         rc = ReshapeDeviceArray(d_tempr, dims_temp, size(dims_temp))
         print *, "ReshapeDeviceArray() returned"
         print *, 'received device array pointer: ', d_tempr
 
-        d_tempi = AddDeviceArray(dims_init, size(dims_init))
+        val = 'd_tempi'//char(0)
+        d_tempi = AddDeviceArray(dims_init, size(dims_init), val)
         !d_tempi = AddDeviceArray(dims_temp, size(dims_temp))
         rc = ReshapeDeviceArray(d_tempi, dims_temp, size(dims_temp))
         print *, "ReshapeDeviceArray() returned"
@@ -318,7 +327,7 @@ IMPLICIT NONE
         call iterative_0_phase_seg_2(d_Ucar, d_tempr, d_tempi, plp, plt, ipb, ipe, iCol, NL)
         !remove stage inputs from GPU:
         
-        !call RemoveDeviceArray(d_Ucar)
+        call RemoveDeviceArray(d_Ucar)
 
         !in case next stage is not on GPU, reload the outputs back to host:
         if((is_cmd_arg_present("--gpu1").eqv..FALSE.)) then
@@ -348,7 +357,8 @@ IMPLICIT NONE
         if(is_cmd_arg_present("--gpu_loop")) then
             !if this stage was done on GPU, i.e. device pointers are null, then no need for the following:
             if(d_tempr.eq.0) then 
-                d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
+                val = 'd_tempr'//char(0)
+                d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)), val)
                 !rc = ReshapeDeviceArray(d_tempr, size(shape(tempr)), shape(tempr))
                 !print *, 'ReshapeDeviceArray(tempr) returned: ', rc
                 print *, 'SetDeviceArray() called for tempr: ', loc(tempr)
@@ -357,7 +367,8 @@ IMPLICIT NONE
             end if
 
             if(d_tempi.eq.0) then
-                d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
+                val = 'd_tempi'//char(0)
+                d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)), val)
                 !rc = ReshapeDeviceArray(d_tempi, size(shape(tempi)), shape(tempi))
                 !print *, 'ReshapeDeviceArray(tempi) returned: ', rc
                 print *, 'SetDeviceArray() called for tempi: ', loc(tempi)
@@ -484,7 +495,8 @@ IMPLICIT NONE
           print *, "ReshapeDeviceArray() returned"
         else
             if(d_tempr.eq.0) then
-                d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
+                val = 'd_tempr'//char(0)
+                d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)), val)
                 print *, 'received device array pointer: ', d_tempr
                 print *, 'SetDeviceArray() called for tempr: ', loc(tempr)
                 rc = SetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
@@ -492,7 +504,8 @@ IMPLICIT NONE
             end if
 
             if(d_tempi.eq.0) then
-                d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
+                val = 'd_tempi'//char(0)
+                d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)), val)
                 print *, 'received device array pointer: ', d_tempi
                 print *, 'SetDeviceArray() called for tempi: ', loc(tempi)
                 rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
@@ -640,7 +653,7 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
     real(wp) tempi1(3,20000,20000)
     integer :: mP, req_serialize
 
-    character(len=128) :: fileName
+    character(len=128) :: fileName, val
     integer :: temp_buffer(0:9)
     real(wp) :: temp_rbuffer(0:9)
 
@@ -716,15 +729,17 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
     end if
     if( is_cmd_arg_present("--gpu4") ) then
         if(is_cmd_arg_present("--gpu1").eqv..FALSE.) then
+            val = 'd_tempr'//char(0)
             d_tempr = 0
-            d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)))
+            d_tempr = AddDeviceArray(shape(tempr), size(shape(tempr)), val)
             print *, 'received device array pointer: ', d_tempr
             print *, 'SetDeviceArray() called for tempr: ', loc(tempr)
             rc = SetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
             print *, 'SetDeviceArray() returned: ', rc
 
+            val = 'd_tempi'//char(0)
             d_tempi = 0
-            d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)))
+            d_tempi = AddDeviceArray(shape(tempi), size(shape(tempi)), val)
             print *, 'received device array pointer: ', d_tempi
             print *, 'SetDeviceArray() called for tempi: ', loc(tempi)
             rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
@@ -735,32 +750,37 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
         thread_factor = 8
 
         dims = shape(e_f_1r)
-        dims(4) = dims(4) + 8
+        dims(2) = dims(2) + 4
+        dims(3) = dims(3) + 4
 
         d_e_f_1r_in = 0
         if( d_e_f_1r_in.eq.0 ) then 
-            d_e_f_1r_in = AddDeviceArray(dims, size(dims))
+            val = 'd_e_f_1r_in'//char(0)
+            d_e_f_1r_in = AddDeviceArray(dims, size(dims), val)
             print *, 'received device array pointer: ', d_e_f_1r_in
         end if
 
         d_e_f_1i_in = 0
         if( d_e_f_1i_in.eq.0 ) then 
-            d_e_f_1i_in = AddDeviceArray(dims, size(dims))
+            val = 'd_e_f_1i_in'//char(0)
+            d_e_f_1i_in = AddDeviceArray(dims, size(dims), val)
             print *, 'received device array pointer: ', d_e_f_1i_in
         end if
 
         if( d_e_f_1r_out.ne.0 ) then 
              call RemoveDeviceArray(d_e_f_1r_out)
         end if
+        val = 'd_e_f_1r_out'//char(0)
         d_e_f_1r_out = 0
-        d_e_f_1r_out = AddDeviceArray(dims, size(dims))
+        d_e_f_1r_out = AddDeviceArray(dims, size(dims), val)
         print *, 'received device array pointer: ', d_e_f_1r_out        
 
         if( d_e_f_1i_out.ne.0 ) then 
              call RemoveDeviceArray(d_e_f_1i_out)
         end if
+        val = 'd_e_f_1i_out'//char(0)
         d_e_f_1i_out = 0
-        d_e_f_1i_out = AddDeviceArray(dims, size(dims))
+        d_e_f_1i_out = AddDeviceArray(dims, size(dims), val)
         print *, 'received device array pointer: ', d_e_f_1i_out        
 
         write (*, 1010) d_tempr
@@ -783,8 +803,8 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
 
         1010 FORMAT (Z16)
 
-        call iterative_4_phase_host_rt(d_tempi, d_e_f_1i_out, d_e_f_1i_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
         call iterative_4_phase_host_rt(d_tempr, d_e_f_1r_out, d_e_f_1r_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
+        call iterative_4_phase_host_rt(d_tempi, d_e_f_1i_out, d_e_f_1i_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
         
         d_e_f_1r = d_e_f_1r_out
         d_e_f_1i = d_e_f_1i_out
@@ -946,7 +966,7 @@ use config_obs
 !end function
 !end interface
     !IMPLICIT NONE
-    character(len = 128) :: fileName, path
+    character(len = 128) :: fileName, path, val
     complex(wp), dimension(:,:,:) :: grid1
     complex(wp), dimension(:,:,:), allocatable :: grid2
     complex(wp), dimension(:,:,:), allocatable :: grid3
@@ -967,7 +987,8 @@ use config_obs
     print *, "dimensions of grid1: (", size(shape(grid1)), ")", shape(grid1)
     
     devArr = 0
-    devArr = AddDeviceArrayComplex(shape(grid1), size(shape(grid1)))
+    val = 'devArr'//char(0)
+    devArr = AddDeviceArrayComplex(shape(grid1), size(shape(grid1)), val)
     print *, 'received device array pointer: ', devArr   
    
     print *, 'SetDeviceArray() called for src: ', loc(grid1) 
@@ -1229,15 +1250,17 @@ USE UnitTestUtilsDecl
         end if
         
         if( d_e_f_1r.eq.0 ) then
-            d_e_f_1r = AddDeviceArray(shape(e_f_1r), size(shape(e_f_1r)))
+            val = 'd_e_f_1r'//char(0)
+            d_e_f_1r = AddDeviceArray(shape(e_f_1r), size(shape(e_f_1r)), val)
             print *, 'received device array pointer: ', d_e_f_1r
             print *, 'SetDeviceArray() called for e_f_1r: ', loc(e_f_1r)
-            rc = SetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r)
+            rc = SetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r, val)
             print *, 'SetDeviceArray() returned: ', rc
         end if
         
         if( d_e_f_1i.eq.0 ) then 
-            d_e_f_1i = AddDeviceArray(shape(e_f_1i), size(shape(e_f_1i)))
+            val = 'd_e_f_1i'//char(0)
+            d_e_f_1i = AddDeviceArray(shape(e_f_1i), size(shape(e_f_1i)), val)
             print *, 'received device array pointer: ', d_e_f_1i
             print *, 'SetDeviceArray() called for e_f_1i: ', loc(e_f_1i)
             rc = SetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i)
@@ -1245,7 +1268,8 @@ USE UnitTestUtilsDecl
         end if
         
         if( d_cen_pat_ccar_ip1.eq.0 ) then 
-            d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)))
+            val = 'd_cen_pat_ccar_ip1'//char(0)
+            d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), val)
             print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
             print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
             rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
@@ -1253,7 +1277,8 @@ USE UnitTestUtilsDecl
         end if
         
         if( d_I_grid_rhat1.eq.0 ) then 
-            d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)))
+            val = 'd_I_grid_rhat1'//char(0)
+            d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)), val)
             print *, 'received device array pointer: ', d_I_grid_rhat1
             print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
             rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
@@ -1261,19 +1286,23 @@ USE UnitTestUtilsDecl
         end if
 
         d_tempr_in = 0
-        d_tempr_in = AddDeviceArray(shape(tempr), size(shape(tempr)))
+        val = 'd_tempr_in'//char(0)
+        d_tempr_in = AddDeviceArray(shape(tempr), size(shape(tempr)), val)
         print *, 'received device array pointer: ', d_tempr_in
 
         d_tempi_in = 0
-        d_tempi_in = AddDeviceArray(shape(tempi), size(shape(tempi)))
+        val = 'd_tempi_in'//char(0)
+        d_tempi_in = AddDeviceArray(shape(tempi), size(shape(tempi)), val)
         print *, 'received device array pointer: ', d_tempi_in
 
         d_tempr_out = 0
-        d_tempr_out = AddDeviceArray(shape(tempr), size(shape(tempr)))
+        val = 'd_tempr_out'//char(0)
+        d_tempr_out = AddDeviceArray(shape(tempr), size(shape(tempr)), val)
         print *, 'received device array pointer: ', d_tempr_out
 
         d_tempi_out = 0
-        d_tempi_out = AddDeviceArray(shape(tempi), size(shape(tempi)))
+        val = 'd_tempi_out'//char(0)
+        d_tempi_out = AddDeviceArray(shape(tempi), size(shape(tempi)), val)
         print *, 'received device array pointer: ', d_tempi_out
 
         write (*, 1010) d_e_f_1r
@@ -1609,7 +1638,7 @@ real(WP) :: dtl(5,20)
 
       !isize=140000000/2
       !isize=100000000/2
-      isize=300000000/2
+      isize=300000000/9
       !isize=1000000/2
 CALL CPU_TIME(T0)
           ALLOCATE(tempr(3,isize))

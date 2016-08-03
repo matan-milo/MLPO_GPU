@@ -212,7 +212,8 @@ CALL CPU_TIME(T1)
     if( is_cmd_arg_present("--gpuSI")) then
 		d_C_grid_rhat1 = 0
                 call begin_prof_range(221)
-		d_C_grid_rhat1 = AddDeviceArray(shape(C_grid_rhat1), size(shape(C_grid_rhat1)))
+		val = 'd_C_grid_rhat1'//char(0);
+                d_C_grid_rhat1 = AddDeviceArray(shape(C_grid_rhat1), size(shape(C_grid_rhat1)), val)
 		print *, 'received device array pointer: ', d_C_grid_rhat1
 		print *, 'SetDeviceArray() called for C_grid_rhat1: ', loc(C_grid_rhat1)
                 call end_prof_range(221)
@@ -221,7 +222,8 @@ CALL CPU_TIME(T1)
 
                 call begin_prof_range(222)
 		d_rprime_iwi1 = 0
-		d_rprime_iwi1 = AddDeviceArray(shape(rprime_iwi1), size(shape(rprime_iwi1)))
+		val = 'd_rprime_iwi1'//char(0);
+		d_rprime_iwi1 = AddDeviceArray(shape(rprime_iwi1), size(shape(rprime_iwi1)), val)
 		print *, 'received device array pointer: ', d_rprime_iwi1
 		print *, 'SetDeviceArray() called for rprime_iwi1: ', loc(rprime_iwi1)
 		rc = SetDeviceArray(rprime_iwi1, shape(rprime_iwi1), size(shape(rprime_iwi1)), d_rprime_iwi1)
@@ -230,7 +232,8 @@ CALL CPU_TIME(T1)
 
                 call begin_prof_range(223)
 		d_real_integrand_prep_J_ip= 0
-		d_real_integrand_prep_J_ip = AddDeviceArray(shape(real_integrand_prep_J_ip), size(shape(real_integrand_prep_J_ip)))
+		val = 'd_real_integrand_prep_J_ip'//char(0);
+		d_real_integrand_prep_J_ip = AddDeviceArray(shape(real_integrand_prep_J_ip), size(shape(real_integrand_prep_J_ip)), val)
 		print *, 'received device array pointer: ', d_real_integrand_prep_J_ip
 		print *, 'SetDeviceArray() called for real_integrand_prep_J_ip: ', loc(real_integrand_prep_J_ip)
 		rc = SetDeviceArray(real_integrand_prep_J_ip, shape(real_integrand_prep_J_ip), size(shape(real_integrand_prep_J_ip)), d_real_integrand_prep_J_ip)
@@ -239,7 +242,8 @@ CALL CPU_TIME(T1)
 
                 call begin_prof_range(224)
 		d_imag_integrand_prep_J_ip = 0
-		d_imag_integrand_prep_J_ip = AddDeviceArray(shape(imag_integrand_prep_J_ip), size(shape(imag_integrand_prep_J_ip)))
+		val = 'd_imag_integrand_prep_J_ip'//char(0);
+		d_imag_integrand_prep_J_ip = AddDeviceArray(shape(imag_integrand_prep_J_ip), size(shape(imag_integrand_prep_J_ip)), val)
 		print *, 'received device array pointer: ', d_imag_integrand_prep_J_ip
 		print *, 'SetDeviceArray() called for imag_integrand_prep_J_ip: ', loc(imag_integrand_prep_J_ip)
 		rc = SetDeviceArray(imag_integrand_prep_J_ip, shape(imag_integrand_prep_J_ip), size(shape(imag_integrand_prep_J_ip)), d_imag_integrand_prep_J_ip)
@@ -248,7 +252,8 @@ CALL CPU_TIME(T1)
 
                 call begin_prof_range(225)
 		d_M12_surf_sph_obs = 0
-		d_M12_surf_sph_obs = AddDeviceArray(shape(M12_surf_sph_obs), size(shape(M12_surf_sph_obs)))
+		val = 'd_M12_surf_sph_obs'//char(0);
+		d_M12_surf_sph_obs = AddDeviceArray(shape(M12_surf_sph_obs), size(shape(M12_surf_sph_obs)), val)
 		print *, 'received device array pointer: ', d_M12_surf_sph_obs
 		print *, 'SetDeviceArray() called for M12_surf_sph_obs: ', loc(M12_surf_sph_obs)
 		rc = SetDeviceArray(M12_surf_sph_obs, shape(M12_surf_sph_obs), size(shape(M12_surf_sph_obs)), d_M12_surf_sph_obs)
@@ -257,7 +262,8 @@ CALL CPU_TIME(T1)
 
                 call begin_prof_range(226)
 		d_M12_sph_obs_obs = 0
-		d_M12_sph_obs_obs = AddDeviceArray(shape(M12_sph_obs_obs), size(shape(M12_sph_obs_obs)))
+		val = 'd_M12_sph_obs_obs'//char(0);
+		d_M12_sph_obs_obs = AddDeviceArray(shape(M12_sph_obs_obs), size(shape(M12_sph_obs_obs)), val)
 		print *, 'received device array pointer: ', d_M12_sph_obs_obs
 		print *, 'SetDeviceArray() called for M12_sph_obs_obs: ', loc(M12_sph_obs_obs)
 		rc = SetDeviceArray(M12_sph_obs_obs, shape(M12_sph_obs_obs), size(shape(M12_sph_obs_obs)), d_M12_sph_obs_obs)
@@ -266,7 +272,8 @@ CALL CPU_TIME(T1)
 
                 call begin_prof_range(227)
 		d_wi = 0
-		d_wi = AddDeviceArray(shape(wi), size(shape(wi)))
+		val = 'd_wi'//char(0);
+		d_wi = AddDeviceArray(shape(wi), size(shape(wi)), val)
 		print *, 'received device array pointer: ', d_wi
 		print *, 'SetDeviceArray() called for wi: ', loc(wi)
 		rc = SetDeviceArray(wi, shape(wi), size(shape(wi)), d_wi)
@@ -277,7 +284,8 @@ CALL CPU_TIME(T1)
 		d_Uc = 0
                 dims = shape(Uc)
                 dims(1) = dims(1) * 2
-		d_Uc = AddDeviceArray(dims, size(dims))
+		val = 'd_Uc'//char(0);
+		d_Uc = AddDeviceArray(dims, size(dims), val)
 		print *, 'received device array pointer: ', d_Uc
                 call end_prof_range(228)
 
