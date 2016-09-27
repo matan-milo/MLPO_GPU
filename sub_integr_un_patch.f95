@@ -313,9 +313,18 @@ CALL CPU_TIME(T1)
         call begin_prof_range(23)
         call fnlvl_integration(d_C_grid_rhat1, d_Uc, d_real_integrand_prep_J_ip, d_imag_integrand_prep_J_ip, d_rprime_iwi1, d_M12_surf_sph_obs, d_M12_sph_obs_obs, d_wi, ipb(NL), ipe(NL), plp(NL), plt(NL), n_wi, k0)        
 
-		print *, 'GetDeviceArray() called for dst: ', loc(Uc)
-		rc = GetDeviceArray(Uc, dims, size(dims), d_Uc)
-		print *, 'GetDeviceArray() returned: ', rc
+	print *, 'GetDeviceArray() called for dst: ', loc(Uc)
+	rc = GetDeviceArray(Uc, dims, size(dims), d_Uc)
+	print *, 'GetDeviceArray() returned: ', rc
+
+        !call RemoveDevicearray(C_grid_rhat1)
+        !call RemoveDevicearray(rprime_iwi1)
+        !call RemoveDevicearray(d_real_integrand_prep_J_ip)
+        !call RemoveDevicearray(d_imag_integrand_prep_J_ip)
+        !call RemoveDevicearray(d_M12_surf_sph_obs)
+        !call RemoveDevicearray(d_M12_sph_obs_obs)
+        !call RemoveDevicearray(d_wi)
+        !call RemoveDevicearray(d_Uc)
     else
 	!stop
 !!$acc kernels 

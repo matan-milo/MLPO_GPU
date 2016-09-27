@@ -390,7 +390,7 @@ IMPLICIT NONE
 
         path = 'data/tempi.arr'//char(0)
         call SaveArray(tempi, shape(tempi), size(shape(tempi)), path)
-        stop
+        !stop
     end if
 !!$acc end region
 !$acc end kernels
