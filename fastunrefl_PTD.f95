@@ -140,6 +140,9 @@ DEALLOCATE(Ucar)
 PRINT *,'end of interpolation for reflector pattern'
 !print *,'E_F_parab(:,1+NP,1+NP)=',E_F_parab(:,1+NP,1+NP)
 call end_prof_range(14)
+
+call begin_prof_range(15)
+
 CALL CPU_TIME(T3)
 cptime_interpo=T3-T2
 PRINT *,'cptime_interpo=',cptime_interpo,'sec'
@@ -147,8 +150,15 @@ PRINT *,'cptime_calcul_reflector=',T3-T1,'sec'
 
 ALLOCATE(E_F_final(3,PL3p,PL3t))
 ALLOCATE(grid3_rhat(PL3p,PL3t))
+
+call begin_prof_range(151)
+
 CALL grid_obs(PL3p,PL3t,grid3_rhat)
 !print *,'SHAPE(grid3_rhat) in main2=',SHAPE(grid3_rhat)
+
+call end_prof_range(151)
+
+call begin_prof_range(152)
 
 IF ((PL3p>PL2p).or.(PL3t>PL2t)) THEN
  print *,'(PL3p>PL2p).or.(PL3t>PL2t)'
@@ -163,6 +173,10 @@ END IF
  DEALLOCATE(E_F_parab)
 ! PRINT *,'DEALLOCATE(E_F_parab)'
 
+call end_prof_range(152)
+
+call begin_prof_range(153)
+
 IF (O3.EQ.O2) THEN
  print *,'no translation:O3=O2'
 ELSE
@@ -171,9 +185,13 @@ ELSE
  CALL translate_origin(transl_vect,PL3p,PL3t,grid3_rhat,E_F_final)
 END IF
 
+call end_prof_range(153)
+
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!!    Source field computation      !!!!!!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! 
+call begin_prof_range(154)
+
 print *,'Source field computation'
 !includes origin translation to O3
 
@@ -183,6 +201,10 @@ if ((PL1Cp/=PLp(NL)).or.(PL1Ct/=PLt(NL))) then
   ALLOCATE(C_grid_rhat(PL1Cp,PL1Ct))
   CALL grid_obs(PL1Cp,PL1Ct,C_grid_rhat)
 end if
+
+call end_prof_range(154)
+
+call begin_prof_range(155)
 
 ALLOCATE(E_F_sprim_direct(3,PL3p,PL3t))
 CALL direct_sprim_Huygens(E_F_sprim_direct)
@@ -197,11 +219,16 @@ E_F_final=E_F_final + E_F_sprim_direct
 print *,'End of final field computation'
 DEALLOCATE(E_F_sprim_direct)
 
+call end_prof_range(155)
+
 CALL CPU_TIME(T4)
 cptime_final=T4-T3
 PRINT *,'cptime_final and source=',cptime_final,'sec'
 PRINT *,'cptime_calcul=',T4-T1,'sec'
 
+call end_prof_range(15)
+
+call begin_prof_range(16)
 
   !70 FORMAT(F12.8,' ',F12.8,' ',4(E21.12,' '),F10.5)
   70 FORMAT(F12.8,',',F12.8,',',4(E21.12,','),F10.5)
@@ -235,6 +262,8 @@ PRINT *,'cptime_calcul=',T4-T1,'sec'
     end do
        
 CLOSE(11)
+
+call end_prof_range(16)
 
 PRINT *,'fin ecriture'
 

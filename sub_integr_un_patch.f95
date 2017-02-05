@@ -140,9 +140,10 @@ CALL CPU_TIME(T1)
 ! Uc
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-    req_serialize = is_serialize_stage_name("SI") 
 
     call begin_prof_range(22)
+
+    req_serialize = is_serialize_stage_name("SI") 
 
     if( is_cmd_arg_present("--text_inputs") ) then
         call SetTextMode(1)
@@ -152,6 +153,7 @@ CALL CPU_TIME(T1)
 
     ! in this mode we save all inputs necessary for a stand-alone unit tester:
     if( is_cmd_arg_present("--save_inputs").and.(req_serialize.eq.1)) then
+
         n_wi_out(1) = n_wi
         k0_out = k0;       
 
@@ -325,7 +327,11 @@ CALL CPU_TIME(T1)
         !call RemoveDevicearray(d_M12_sph_obs_obs)
         !call RemoveDevicearray(d_wi)
         !call RemoveDevicearray(d_Uc)
+ 
+        call end_prof_range(23)
     else
+        call end_prof_range(22)
+        call begin_prof_range(23)
 	!stop
 !!$acc kernels 
 
@@ -401,9 +407,10 @@ CALL CPU_TIME(T1)
   10 continue
 !!$acc end kernels
 !!$acc end data
-    end if
 
     call end_prof_range(23)
+    
+    end if
 
     CALL CPU_TIME(T2)
 

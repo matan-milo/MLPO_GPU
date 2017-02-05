@@ -29,15 +29,13 @@ integer :: GetDeviceArrayVect3
 integer :: SetDeviceArrayVect3
 
 integer :: dims_cen_pat(3)
-integer :: dims_I_grid(5)
+integer :: dims_I_grid(3)
+
+logical :: gpu0, cpu0
 
     ALLOCATE(cen_pat_ccar_ip1_t(3,nl,1:(4**(NL+1)-1)/3))
     ALLOCATE(I_grid_rhat1_t(3,PLp(0),PLt(0),0:nl,2))
-      
-    icol=1 
-    I_grid_rhat=vect3(0._wp,0._wp,0._wp)
-    I_grid_rhat1_t=0._wp
-    
+
     req_serialize = is_serialize_stage(0)  
  
     if( is_cmd_arg_present("--text_inputs") ) then
@@ -108,9 +106,21 @@ integer :: dims_I_grid(5)
     d_C_grid_rhat = 0
    
     ! this stage to be executed on GPU:
-    if(is_cmd_arg_present("--gpu0")) then
+    gpu0 = .FALSE.
+    if(is_cmd_arg_present("--gpu1").or.is_cmd_arg_present("--gpu4").or.(is_cmd_arg_present("--gpu5"))) then
+        gpu0 = .TRUE.
+    end if 
+
+    cpu0 = .FALSE.
+    if((is_cmd_arg_present("--gpu1").eqv..FALSE.).or.(is_cmd_arg_present("--gpu4").eqv..FALSE.).or.(is_cmd_arg_present("--gpu5").eqv..FALSE.)) then
+        cpu0 = .TRUE.
+    end if 
+
+    if(gpu0.eqv..TRUE.) then
+        call begin_prof_range(3110)
+    !if(is_cmd_arg_present("--gpu0")) then
         dims_cen_pat(:) = (/3, nl, (4**(NL+1)-1)/3/)    
-        dims_I_grid(:) = (/3,PLp(0),PLt(0),nl+1,2/)
+        dims_I_grid(:) = (/3,PLp(0),PLt(0)/)
         
         !copy inputs of this satge to GPU: 
         val = 'd_cen_pat_ccar_ip'//char(0)
@@ -146,15 +156,29 @@ integer :: dims_I_grid(5)
 
         call RemoveDeviceArray(d_C_grid_rhat)
 
-        !in case next stage is not on GPU, reload the outputs back to host:
-        if((is_cmd_arg_present("--gpu1").eqv..FALSE.).OR.(is_cmd_arg_present("--gpu5").eqv..FALSE.)) then
-            rc = GetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
-            print *, 'GetDeviceArray() returned: ', rc
-
-            rc = GetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
-            print *, 'GetDeviceArray() returned: ', rc
-        end if
+        ! in case next stage is not on GPU, reload the outputs back to host:
+        ! however, in modified design tere is redundancy due to difference in layout 
+        ! between I_grid on cpu and gpu, i.e. in case at least one of the stages 1, 4, 5 
+        ! is done on cpu the folllowing matrices will be created on cpu as well:
+        !
+        !if((is_cmd_arg_present("--gpu1").eqv..FALSE.).OR.(is_cmd_arg_present("--gpu5").eqv..FALSE.)) then
+        !    rc = GetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
+        !    print *, 'GetDeviceArray() returned: ', rc
+        !
+        !    rc = GetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
+        !    print *, 'GetDeviceArray() returned: ', rc
+        !end if
+        call end_prof_range(3110)
     else   
+
+    call begin_prof_range(3105)    
+  
+    icol=1 
+    I_grid_rhat=vect3(0._wp,0._wp,0._wp)
+    I_grid_rhat1_t=0._wp
+    
+    call end_prof_range(3015)
+
         call begin_prof_range(3110)
 
 !!$acc kernels 
@@ -221,23 +245,28 @@ integer :: dims_I_grid(5)
 !!$acc end kernels
  
         if( is_cmd_arg_present("--gpu1").OR.is_cmd_arg_present("--gpu4").OR.is_cmd_arg_present("--gpu5") ) then
-            ! null device pointers mean that this stage was not done on GPU, so download arrays: 
+            ! null device pointers mean that this stage was not done on GPU, so download arrays. 
+            ! in modified design this should have been done by now, so its an error: 
             if(d_cen_pat_ccar_ip1.eq.0) then
-                val = 'd_cen_pat_ccar_ip1'//char(0)
-                d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), val)
-                print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
-                print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
-                rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
-                print *, 'SetDeviceArray() returned: ', rc
+             print *, 'ERROR: was expected to be valid at this stage'
+             stop
+                !val = 'd_cen_pat_ccar_ip1'//char(0)
+                !d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), val)
+                !print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
+                !print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
+                !rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
+                !print *, 'SetDeviceArray() returned: ', rc
             end if
 
             if(d_I_grid_rhat1.eq.0) then
-                val = 'd_I_grid_rhat1'//char(0)
-                d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)), val)
-                print *, 'received device array pointer: ', d_I_grid_rhat1
-                print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
-                rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
-                print *, 'SetDeviceArray() returned: ', rc
+             print *, 'ERROR: was expected to be valid at this stage'
+             stop
+                !val = 'd_I_grid_rhat1'//char(0)
+                !d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)), val)
+                !print *, 'received device array pointer: ', d_I_grid_rhat1
+                !print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
+                !rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
+                !print *, 'SetDeviceArray() returned: ', rc
             end if
         end if
 
@@ -296,6 +325,7 @@ IMPLICIT NONE
     d_Ucar = 0
     ! this stage to be executed on GPU:
     if(is_cmd_arg_present("--gpu0")) then
+        call begin_prof_range(3130)
 
         !copy inputs of this satge to GPU: 
         print *, 'calling AddDeviceArrayComplex for Ucar: ', loc(Ucar)
@@ -336,7 +366,9 @@ IMPLICIT NONE
             rc = GetDeviceArray(tempi, dims_temp, size(dims_temp), d_tempi)
             print *, 'GetDeviceArray() returned: ', rc
         end if
+        call end_prof_range(3130)
     else 
+        call begin_prof_range(3130)
         tempr=0
         tempi=0
 !!$acc region
@@ -353,8 +385,10 @@ IMPLICIT NONE
                 enddo
             enddo
         enddo
+        call end_prof_range(3130)
 
         if(is_cmd_arg_present("--gpu_loop")) then
+            call begin_prof_range(3135)
             !if this stage was done on GPU, i.e. device pointers are null, then no need for the following:
             if(d_tempr.eq.0) then 
                 val = 'd_tempr'//char(0)
@@ -375,6 +409,7 @@ IMPLICIT NONE
                 rc = SetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
                 print *, 'SetDeviceArray() returned: ', rc
             end if 
+            call begin_prof_range(3135)
         end if
     end if
  
@@ -488,6 +523,7 @@ IMPLICIT NONE
     end if
     
     if(is_cmd_arg_present("--gpu1")) then
+        call begin_prof_range(3310)
         if(is_cmd_arg_present("--gpu_loop")) then
           rc = ReshapeDeviceArray(d_tempr, size(shape(tempr)), shape(tempr))
           print *, "ReshapeDeviceArray() returned"
@@ -547,7 +583,9 @@ IMPLICIT NONE
             print *, 'RemoveDeviceArray() returned: ', rc
             d_tempi = 0
         end if
+        call end_prof_range(3310)
     else
+        call begin_prof_range(3310)
         !!$acc kernels loop collapse(3) 
         !!$acc region
         !!$acc kernels present(tempr,tempi,I_grid_rhat1,cen_pat_ccar_ip1)
@@ -592,6 +630,7 @@ IMPLICIT NONE
     26          continue
     22      continue
     21  continue
+        call end_prof_range(3310)
     !!$acc end region
     !$acc end kernels
     end if
@@ -728,6 +767,7 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
         call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
     end if
     if( is_cmd_arg_present("--gpu4") ) then
+        call begin_prof_range(3320)
         if(is_cmd_arg_present("--gpu1").eqv..FALSE.) then
             val = 'd_tempr'//char(0)
             d_tempr = 0
@@ -829,7 +869,9 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
             call RemoveDeviceArray(d_e_f_1r_out)
             call RemoveDeviceArray(d_e_f_1i_out)
         end if
+        call end_prof_range(3320)
     else
+        call begin_prof_range(3320)
         e_f_1r=0
         e_f_1i=0
         do 2110 ip=ipb(L),ipe(L)                  ! for all L level patches (small patches)
@@ -884,6 +926,7 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
             enddo
 
 2110    continue        !subdomains
+        call end_prof_range(3320)
     end if
 
     ! in this mode we save all outputs necessary for comparison to the results of a stand-alone 
@@ -1239,6 +1282,7 @@ USE UnitTestUtilsDecl
     end if
 
     if( is_cmd_arg_present("--gpu5") ) then
+        call begin_prof_range(3330)
         if( d_tempr.ne.0 ) then 
             call RemoveDeviceArray(d_tempr)
             d_tempr = 0
@@ -1267,22 +1311,28 @@ USE UnitTestUtilsDecl
             print *, 'SetDeviceArray() returned: ', rc
         end if
         
-        if( d_cen_pat_ccar_ip1.eq.0 ) then 
-            val = 'd_cen_pat_ccar_ip1'//char(0)
-            d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), val)
-            print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
-            print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
-            rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
-            print *, 'SetDeviceArray() returned: ', rc
+        ! according to modified design, the following 2 matrices must be present from preparation stage 
+        ! as long as at least one of the stages is 1, 4, 5 is done on GPU:
+        if( d_cen_pat_ccar_ip1.eq.0 ) then
+             print *, 'ERROR: was expected to be valid at this stage'
+             stop
+        !    val = 'd_cen_pat_ccar_ip1'//char(0)
+        !    d_cen_pat_ccar_ip1 = AddDeviceArray(shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), val)
+        !    print *, 'received device array pointer: ', d_cen_pat_ccar_ip1
+        !    print *, 'SetDeviceArray() called for cen_pat_ccar_ip1: ', loc(cen_pat_ccar_ip1)
+        !    rc = SetDeviceArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), d_cen_pat_ccar_ip1)
+        !    print *, 'SetDeviceArray() returned: ', rc
         end if
         
         if( d_I_grid_rhat1.eq.0 ) then 
-            val = 'd_I_grid_rhat1'//char(0)
-            d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)), val)
-            print *, 'received device array pointer: ', d_I_grid_rhat1
-            print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
-            rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
-            print *, 'SetDeviceArray() returned: ', rc
+             print *, 'ERROR: was expected to be valid at this stage'
+             stop
+        !    val = 'd_I_grid_rhat1'//char(0)
+        !    d_I_grid_rhat1 = AddDeviceArray(shape(I_grid_rhat1), size(shape(I_grid_rhat1)), val)
+        !    print *, 'received device array pointer: ', d_I_grid_rhat1
+        !    print *, 'SetDeviceArray() called for I_grid_rhat1: ', loc(I_grid_rhat1)
+        !    rc = SetDeviceArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), d_I_grid_rhat1)
+        !    print *, 'SetDeviceArray() returned: ', rc
         end if
 
         d_tempr_in = 0
@@ -1325,6 +1375,10 @@ USE UnitTestUtilsDecl
 
         1010 FORMAT (Z16)
 
+        ! according to modified design, we must now prepare the next level's grid, as it wll be used in 
+        ! phase-restoration: 
+        call iterative_0_phase_seg_3(d_I_grid_rhat1, ipb, ipe, PLp, PLt, L-1, Ang_phi, Ang, Phi_offset, NP)        
+        
         if( (ipe(L) - ipb(L) + 1).gt.4) then
             call agregation(d_e_f_1r, d_e_f_1i, d_cen_pat_ccar_ip1, d_I_grid_rhat1, d_tempr_in, d_tempi_in, d_tempr_out, d_tempi_out, ipb(L), ipe(L), plp(L-1), plt(L-1), plp(0), plt(0), iColt, L, NL, k0)
         else
@@ -1361,8 +1415,10 @@ USE UnitTestUtilsDecl
         !call RemoveDeviceArray(d_e_f_1i_in)
         !d_e_f_1r_in = 0
         !d_e_f_1i_in = 0
+        call end_prof_range(3330)
          
     else 
+        call begin_prof_range(3330)
             ill1=1
             ill2=(ipe(l)-ipb(l)+1)/4
             do ill=ill1,ill2
@@ -1449,6 +1505,7 @@ USE UnitTestUtilsDecl
         211 continue        !subdomains
         !!$acc end region
         !$acc end kernels 
+        call end_prof_range(3330)
     end if
     
     CALL CPU_TIME(T1)
@@ -1515,6 +1572,7 @@ integer, allocatable :: dims(:)
     ind(ip)=ill
     enddo
     if(is_cmd_arg_present("--gpu_loop")) then
+        call begin_prof_range(3340)
             print *, 'GetDeviceArray() called for dst: ', loc(tempr)
             rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
             print *, 'GetDeviceArray() returned: ', rc
@@ -1522,6 +1580,7 @@ integer, allocatable :: dims(:)
             print *, 'GetDeviceArray() called for dst: ', loc(tempi)
             rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
             print *, 'GetDeviceArray() returned: ', rc
+        call end_prof_range(3340)
     end if                
 !$acc update host(tempr,tempi)
 
@@ -1530,6 +1589,7 @@ integer, allocatable :: dims(:)
     !call copy_cuda2host(tempi,hosttempi,isize)
 !!$acc kernels present(tempr,tempi) private(ucar)
 !!$acc region present(tempr,tempi)
+        call begin_prof_range(3340)
           do ip=ipb(L),ipe(L)
           ioo=(iL(ip)-ipb(L-1))*PL(L-1)          ! offset index for L-1 level parent patch (large patch)
       ill=ind(ip)
@@ -1541,6 +1601,7 @@ integer, allocatable :: dims(:)
           enddo
           enddo
           enddo
+        call end_prof_range(3340)
 !!$acc end kernels 
 !!$acc end region
     if( d_cen_pat_ccar_ip1.ne.0 ) then 
@@ -1638,8 +1699,12 @@ real(WP) :: dtl(5,20)
 
       !isize=140000000/2
       !isize=100000000/2
-      isize=300000000/9
+      isize=120000000
       !isize=1000000/2
+
+      isize = plp(0) * plt(0) * 8
+      print *, '-------------------- ALLOCATION UNIT: ', isize, ' vectors ------------------------' 
+      !stop
 CALL CPU_TIME(T0)
           ALLOCATE(tempr(3,isize))
           ALLOCATE(tempi(3,isize))
