@@ -67,6 +67,8 @@ integer*8 :: d_C_grid_rhat1, d_rprime_iwi1, d_real_integrand_prep_J_ip, d_imag_i
       ALLOCATE(rprime_iwi1(3,n_wi,ipe(NL)))
       ALLOCATE(C_grid_rhat1(3,PLp(NL),PLt(NL)))
       ALLOCATE(Uc(3,ipb(nl):ipe(NL),PLp(NL),PLt(NL)))
+
+print *, '------------------------------------------------------------ Uc allocated at:', loc(Uc)
  
 CALL CPU_TIME(T0)
 !call system_clock( count=c1 ) 

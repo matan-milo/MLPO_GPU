@@ -37,7 +37,7 @@ integer :: Nsubdiv23_phi,Nsubdiv23_theta
 
 character(len=128), dimension(:), allocatable :: cmdArgs
 
-integer*8 :: d_Ucar, d_cen_pat_ccar_ip, d_C_grid_rhat, d_I_grid_rhat1, d_cen_pat_ccar_ip1, d_tempr, d_tempi, d_e_f_1r, d_e_f_1i, d_e_f_1r_in, d_e_f_1i_in
+integer*8 :: d_Ucar, d_cen_pat_ccar_ip, d_C_grid_rhat, d_I_grid_rhat1, d_cen_pat_ccar_ip1, d_tempr, d_tempi, d_e_f_1r, d_e_f_1i, d_e_f_1r_in, d_e_f_1i_in, d_grid_rhat, d_field, d_M12, d_Field_C, d_Field_I, d_Field_F, d_CC_equal_1, d_CC_equal_2
 
 INTERFACE def_config_obs
  MODULE PROCEDURE def_config_obs
@@ -97,7 +97,7 @@ CONTAINS
 function is_serialize_stage(curr_stage) result(rc)
 !IMPLICIT NONE
     integer :: curr_stage
-    integer :: rc
+    integer :: rc, istat
     integer :: req_stage
     character(len=128) :: cmdVal
 
@@ -105,7 +105,11 @@ function is_serialize_stage(curr_stage) result(rc)
     req_stage = -1
 
     req_stage = get_cmd_arg_val("--stage", cmdVal)
-    read(cmdVal,*) req_stage
+
+    read(cmdVal,*, iostat = istat)  req_stage
+    if( istat.ne.0) then
+        rc = -1
+    end if
 
     if( req_stage.eq.curr_stage ) then
         print *, "requested stage is ", curr_stage
@@ -297,26 +301,69 @@ SUBROUTINE grid_obs(PLphi,PLthe,grid_rhat)
 
 IMPLICIT NONE
 
-     INTEGER,intent(in) :: PLphi,PLthe
-     TYPE(vect3),DIMENSION(PLphi,PLthe),intent(out) :: grid_rhat
+    INTEGER,intent(in) :: PLphi,PLthe
+    integer :: req_serialize
+    TYPE(vect3),DIMENSION(PLphi,PLthe),intent(out) :: grid_rhat
 !     REAL(wp),DIMENSION(PLphi) :: pphi
 !     REAL(wp),DIMENSION(PLthe) :: ttheta
-     integer :: i,ii
-     real(wp) :: dth,th,dph,ph
+    integer :: i,ii, rc
+    real(wp) :: dth,th,dph,ph
+    character(len=128) :: file_name, val
 
-     grid_rhat=vect3(0._wp,0._wp,0._wp)
+    integer :: GetDeviceArrayVect3
+    integer :: RemoveDeviceArray
 
-     dth=Ang/(PLthe-1-2*NP)          ! theta increment at level NL
-     dph=Ang_phi/(PLphi-1-2*NP)      ! phi increment at level NL
-      do 9 ii=1,PLphi
-       ph=(ii-1-NP)*dph+Phi_offset
-!       pphi(ii)=ph
-       do 10 i=1,PLthe
-        th=(i-1-NP)*dth                 ! Observation angle
-!        ttheta(i)=th
-        grid_rhat(ii,i)=coor_car_de(coord_spher(1._wp,th,ph))
-    10  continue              
-    9  continue
+    grid_rhat=vect3(0._wp,0._wp,0._wp)
+
+    dth=Ang/(PLthe-1-2*NP)          ! theta increment at level NL
+    dph=Ang_phi/(PLphi-1-2*NP)      ! phi increment at level NL
+
+    if(is_cmd_arg_present("--gpu7")) then
+        val = 'grid_rhat'//char(0)
+        d_grid_rhat = AddDeviceArrayVect3(shape(grid_rhat), size(shape(grid_rhat)), val)
+        print *, 'received device array pointer: ', d_grid_rhat
+        
+        call grid_obs_gpu(d_grid_rhat, Plthe, Plphi, dth, dph, NP, Phi_offset)
+
+        rc = GetDeviceArrayVect3(grid_rhat, shape(grid_rhat), size(shape(grid_rhat)), d_grid_rhat)
+        print *, 'GetDeviceArray() returned: ', rc 
+
+        rc = RemoveDeviceArray(d_grid_rhat)
+        print *, 'RemoveDeviceArray() returned: ', rc 
+        d_grid_rhat = 0
+        
+    else
+        print *, 'calculating grid_rhat on CPU' 
+        do 9 ii=1,PLphi
+            ph=(ii-1-NP)*dph+Phi_offset
+!           pphi(ii)=ph
+            do 10 i=1,PLthe
+                th=(i-1-NP)*dth                 ! Observation angle
+!               ttheta(i)=th
+                grid_rhat(ii,i)=coor_car_de(coord_spher(1._wp,th,ph))
+10          continue              
+9       continue
+    end if
+
+    req_serialize = is_serialize_stage(7)
+
+    !call test_array_storage(e_f_1r, L)
+    if( is_cmd_arg_present("--text_outputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if
+
+    if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)) then
+        if(is_cmd_arg_present("--gpu7")) then
+            write (file_name, "(A18,A1)"), "data/grid_rhat_gpu.arr",char(0)
+        else 
+            write (file_name, "(A18,A1)"), "data/grid_rhat.arr",char(0)
+        end if
+
+        call SaveArray(grid_rhat, shape(grid_rhat), size(shape(grid_rhat)), file_name)
+    end if
+
 
 END SUBROUTINE grid_obs
 

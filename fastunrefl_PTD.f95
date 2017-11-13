@@ -64,13 +64,14 @@ OPEN(12,file='input_data',status='UNKNOWN')
 CLOSE(12)
   CALL coeffs_cubic                !in mod_interpol; interpol coeffs for multilevel interp
 
- PRINT *, 'NL=',NL ,'  ipmax=',ipmax 
- PRINT *, 'Ang=',Ang_deg,'Os_tt=',Os_tt,'Ntt=',Ntt,'N2the=',N2the
- PRINT *,'Ang_phi=',Ang_phi_deg,'Os_pp=',Os_pp,'Npp=',Npp,'N2phi=',N2phi
- PRINT *,'final: N3the=',N3the,'N3phi=',N3phi
- PRINT *,'N1Cphi=',N1Cphi,'N1Cthe=',N1Cthe,'PL1Cp=',PL1Cp,'PL1Ct=',PL1Ct
- print *,'ipb(NL)=',ipb(NL),'ipe(NL)=',ipe(NL),'NL number of patches=',ipe(NL)-ipb(NL)+1
- PRINT *,'GAUSSIAN QUADRATURE: n1=',n1,'n2=',n2,'n_e=',n_e,'(var1=rho,var2=psi,e=edge)'
+PRINT *, 'NL=',NL ,'  ipmax=',ipmax 
+PRINT *, 'Ang=',Ang_deg,'Os_tt=',Os_tt,'Ntt=',Ntt,'N2the=',N2the
+PRINT *, 'Ang_phi=',Ang_phi_deg,'Os_pp=',Os_pp,'Npp=',Npp,'N2phi=',N2phi
+PRINT *, 'final: N3the=',N3the,'N3phi=',N3phi
+print *, 'final: PL3p = ', PL3p, 'PL2p = ', PL2p, 'PL3t = ', PL3t, 'PL2t = ', PL2t
+PRINT *, 'N1Cphi=',N1Cphi,'N1Cthe=',N1Cthe,'PL1Cp=',PL1Cp,'PL1Ct=',PL1Ct
+print *, 'ipb(NL)=',ipb(NL),'ipe(NL)=',ipe(NL),'NL number of patches=',ipe(NL)-ipb(NL)+1
+PRINT *, 'GAUSSIAN QUADRATURE: n1=',n1,'n2=',n2,'n_e=',n_e,'(var1=rho,var2=psi,e=edge)'
 
 CALL CPU_TIME(T1)
 cptime_intro=T1-T0
@@ -196,7 +197,7 @@ print *,'Source field computation'
 !includes origin translation to O3
 
 if ((PL1Cp/=PLp(NL)).or.(PL1Ct/=PLt(NL))) then
-  PRINT *,'extended primary source'
+  PRINT *,'extended primary source ', PL1Cp, '    ', PL1Ct
   DEALLOCATE(C_grid_rhat)
   ALLOCATE(C_grid_rhat(PL1Cp,PL1Ct))
   CALL grid_obs(PL1Cp,PL1Ct,C_grid_rhat)
@@ -208,6 +209,7 @@ call begin_prof_range(155)
 
 ALLOCATE(E_F_sprim_direct(3,PL3p,PL3t))
 CALL direct_sprim_Huygens(E_F_sprim_direct)
+PRINT *,'extended primary source grid: ', PL1Cp, '    ', PL1Ct
 !print *,'End of source field computation'
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!

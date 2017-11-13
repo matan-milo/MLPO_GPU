@@ -1,4 +1,4 @@
-&FREQ fq0=30.D9 scale_f=2.5D0 /
+&FREQ fq0=30.D9 scale_f=1.0D0 /
 
 &GEOM_ANT_REFL Dm_sur_lamb=40.D0 h_sur_lamb=30.D0 theta0_deg=0.D0 theta_st_deg=29.1D0 F_sur_lamb=32.D0 decal_y_source_sur_lamb=0.D0 / 
 

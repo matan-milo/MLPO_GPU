@@ -7,6 +7,7 @@ USE constantes
 IMPLICIT NONE
 
 TYPE coord_spher
+  SEQUENCE
   REAL(wp) :: r,theta,phi
 END TYPE coord_spher
 

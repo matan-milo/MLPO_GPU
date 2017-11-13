@@ -466,7 +466,7 @@ IMPLICIT NONE
     integer :: SetDeviceArray
     integer :: ReshapeDeviceArray
    
-    req_serialize = is_serialize_stage(1)  
+    req_serialize = is_serialize_stage_name('1')  
  
     !call test_array_storage(e_f_1r, L)
     if( is_cmd_arg_present("--text_inputs") ) then
