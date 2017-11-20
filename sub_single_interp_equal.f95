@@ -94,7 +94,7 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
             do 25 it=Nsubdiv_1-1,Nsubdiv_1
                 i2=P1+1+(i-P-P1)*Nsubdiv_1+it  ! first indices for var1 in fine grid, out of final domain 
 
-                write(10, *) i2, ':',it, ',    ', i
+                !write(10, *) i2, ':',it, ',    ', i
 
                 !print *,'i2=',i2
                 Field_I(:,ii,i2)=(0._wp,0._wp)
@@ -113,14 +113,14 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
             do 28 i=P+P1,PL1_C-P-1     ! along var1, C-grid indices for interior points, without the last one at the frontier
                 i2=P+(i-P-P1)*Nsubdiv_1+1           ! Corresponding index for var1 coarse grid values in fine grid
 
-                write(10, *) i2, ':',it, ',    ', i
+                !write(10, *) i2, ':',it, ',    ', i
 
                 !print *,'i2 in 28loop =',i2
                 Field_I(:,ii,i2)=Field_C(:,ii,i)          ! Field_I: coarse in var2, fine in var1
                 do 29 it=2,Nsubdiv_1
                     i2=P+(i-P-P1)*Nsubdiv_1+it        ! indices for var1 in fine grid (non common with C grid), for interior points
 
-                    write(10, *) i2, ':',it, ',    ', i
+                    !write(10, *) i2, ':',it, ',    ', i
 
                     !print *,'i2 in 29loop =',i2,'it=',it
                     Field_I(:,ii,i2)=(0._wp,0._wp)                  ! Initialize
@@ -136,13 +136,13 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
             !print *,'i2=',i2
             Field_I(:,ii,i2)=Field_C(:,ii,i)
 
-            write(10, *) i2, ':',it, ',    ', i
+            !write(10, *) i2, ':',it, ',    ', i
 
             !last extra points in fine grid, outside final domain
             do 31 it=P,P+1
                 i2=P+(i-P-P1)*Nsubdiv_1+it 
 
-                write(10, *) i2, ':',it, ',    ', i 
+                !write(10, *) i2, ':',it, ',    ', i 
 
                 !print *,'i2=',i2 
                 Field_I(:,ii,i2)=(0._wp,0._wp)                  ! Initialize
@@ -152,7 +152,6 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
 31          continue
 24      continue  
         
-        close(10)
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!`
     ! interpolation along var2, for all fine grid values of var1
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -160,6 +159,8 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
             !first extra points along var2
             ii=P1+1                      !reference point for interp, index in C-grid (and I-grid)
             do 45 it=Nsubdiv_2-1,Nsubdiv_2
+                write(10, *) i2, ':',it, ',    ', ii
+                
                 i1=P1+1+(ii-P-P1)*Nsubdiv_2+it  ! first indices for var1 in fine grid, out of final domain 
                 !print *,'i1=',i1
                 Field_F(:,i1,i2)=(0._wp,0._wp)
@@ -172,12 +173,14 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
             do 48 ii=P+P1,PL2_C-P-1     ! along var1, C-grid indices for interior points, without the last one at the frontier
                 !common points between I-grid and F-grid
                 i1=P+(ii-P-P1)*Nsubdiv_2+1           ! Corresponding index in fine grid for var2 coarse grid values
+                write(10, *) i2, ':',it, ',    ', ii
                 !print *,'i1 in 48loop =',i1
                 Field_F(:,i1,i2)=Field_I(:,ii,i2)          ! Field_I: coarse in var2, fine in var1
 
                 !interior points in fine grid along var2 (except points common with I-grid)
                 do 49 it=2,Nsubdiv_2
                     i1=P+(ii-P-P1)*Nsubdiv_2+it        ! indices for var1 in fine grid (non common with C grid), for interior points
+                    write(10, *) i2, ':',it, ',    ', ii
                     !print *,'i1 in 49loop =',i1,'it=',it
                     Field_F(:,i1,i2)=(0._wp,0._wp)                  ! Initialize
                     do 50 mP=-P1,P  
@@ -191,12 +194,14 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
 
             !common point between I-grid and F-grid (frontier point)
             i1=P+(ii-P-P1)*Nsubdiv_2+1           ! Corresponding index in fine grid along var2 
+            write(10, *) i2, ':',it, ',    ', ii
             !print *,'i1=',i1
             Field_F(:,i1,i2)=Field_I(:,ii,i2)          ! Field_I: coarse in var2, fine in var1
 
             !last exterior points in fine grid
             do 51 it=P,P+1
                 i1=P+(ii-P-P1)*Nsubdiv_2+it        ! indices for var1 in fine grid (non common with C grid)
+                write(10, *) i2, ':',it, ',    ', ii
                 !print *,'i1=',i1
                 Field_F(:,i1,i2)=(0._wp,0._wp)                  ! Initialize
                 do 52 mP=-P1,P  
@@ -204,6 +209,7 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
 52              continue
 51          continue
 44      continue      
+        close(10)
 
     endif
     
