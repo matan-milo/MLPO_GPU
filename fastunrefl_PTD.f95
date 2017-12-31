@@ -37,6 +37,20 @@ integer i_phiC,i_theC,kk,io
 integer :: pos
 character(len=128) :: val
 
+integer :: patches_fine
+
+
+character(len=128) :: file_name
+integer :: GetDeviceArrayVect3
+integer :: SetDeviceArrayVect3
+integer :: GetDeviceArrayComplex
+integer :: SetDeviceArray
+integer :: SetDeviceArrayComplex
+integer :: RemoveDeviceArray
+integer :: rc, req_serialize
+integer, dimension(2) :: dims_rep
+
+
 CALL CPU_TIME(T0)
 
 call begin_prof_range(11)
@@ -88,20 +102,166 @@ call begin_prof_range(12)
 
       L=NL
 
-	jjj1=0
-	jjj2=0
-	jjj1=jjj1+1
-       CALL integr_sur_un_patch(ip)
+    jjj1=0
+    jjj2=0
+    jjj1=jjj1+1
+    CALL integr_sur_un_patch(ip)
 
-       call end_prof_range(12)
-       call begin_prof_range(13)
+    call end_prof_range(12)
+    call begin_prof_range(13)
 
-       do 10 ip=ipb(NL),ipe(NL)
-        if (rmax(ip)== rhomaxs) then
+    if(is_cmd_arg_present("--gpuEdge")) then
+        patches_fine = ipe(NL) - ipb(NL) + 1
+
+        ALLOCATE(point_edge_flat(n_e, patches_fine))
+        ALLOCATE(repere_local_flat(n_e, patches_fine))
+        ALLOCATE(M12_obs_local_flat(3,3,n_e, patches_fine),M12_local_obs_flat(3,3,n_e, patches_fine))
+        ALLOCATE(H_zi_flat(n_e, patches_fine))
+        ALLOCATE(E_zi_flat(n_e, patches_fine))
+        ALLOCATE(sin_theta0e_flat(n_e, patches_fine))
+        ALLOCATE(cos_theta0e_flat(n_e, patches_fine))
+        ALLOCATE(sin_theta0e_sq_flat(n_e, patches_fine))
+        ALLOCATE(inv_sin_theta0e_flat(n_e, patches_fine))
+        ALLOCATE(cot_theta0e_flat(n_e, patches_fine))
+        ALLOCATE(cos_phi0e_flat(n_e, patches_fine))
+        ALLOCATE(sin_phi0esur2_flat(n_e, patches_fine))
+        ALLOCATE(abs_cos_phi0esur2_flat(n_e, patches_fine))
+        ALLOCATE(sign_pimphi0e_flat(n_e, patches_fine))
+    endif
+
+
+    ! GPU PTD edge integratoin:
+    if(is_cmd_arg_present("--gpuEdge")) then
+        call begin_prof_range(131)
+ 
+        val = 'point_edge_flat'//char(0)
+        d_point_edge_flat = AddDeviceArrayVect3(shape(point_edge_flat), size(shape(point_edge_flat)), val)
+        print *, 'received device array pointer: ', d_point_edge_flat
+        rc = SetDeviceArrayVect3(point_edge_flat, shape(point_edge_flat), size(shape(point_edge_flat)), d_point_edge_flat);
+               
+        val = 'M12_obs_local_flat'//char(0)
+        d_M12_obs_local_flat = AddDeviceArray(shape(M12_obs_local_flat), size(shape(M12_obs_local_flat)), val)
+        print *, 'received device array pointer: ', d_M12_obs_local_flat
+        rc = SetDeviceArray(M12_obs_local_flat, shape(M12_obs_local_flat), size(shape(M12_obs_local_flat)), d_M12_obs_local_flat);
+
+        val = 'M12_local_obs_flat'//char(0)
+        d_M12_local_obs_flat = AddDeviceArray(shape(M12_local_obs_flat), size(shape(M12_local_obs_flat)), val)
+        print *, 'received device array pointer: ', d_M12_local_obs_flat
+        rc = SetDeviceArray(M12_local_obs_flat, shape(M12_local_obs_flat), size(shape(M12_local_obs_flat)), d_M12_local_obs_flat);
+
+        val = 'repere_local_flat'//char(0)
+        dims_rep = shape(repere_local_flat)
+        dims_rep(1) = dims_rep(1) * 4
+        d_repere_local_flat = AddDeviceArrayVect3(dims_rep, size(dims_rep), val)
+        print *, 'received device array pointer: ', d_repere_local_flat
+        rc = SetDeviceArrayVect3(repere_local_flat, dims_rep, size(dims_rep), d_repere_local_flat);
+
+        val = 'sin_theta0e_flat'//char(0)
+        d_sin_theta0e_flat = AddDeviceArray(shape(sin_theta0e_flat), size(shape(sin_theta0e_flat)), val)
+        print *, 'received device array pointer: ', d_sin_theta0e_flat
+        rc = SetDeviceArray(sin_theta0e_flat, shape(sin_theta0e_flat), size(shape(sin_theta0e_flat)), d_sin_theta0e_flat);
+
+        val = 'cos_theta0e_flat'//char(0)
+        d_cos_theta0e_flat = AddDeviceArray(shape(cos_theta0e_flat), size(shape(cos_theta0e_flat)), val)
+        print *, 'received device array pointer: ', d_cos_theta0e_flat
+        rc = SetDeviceArray(cos_theta0e_flat, shape(cos_theta0e_flat), size(shape(cos_theta0e_flat)), d_cos_theta0e_flat);
+
+        val = 'sin_theta0e_sq_flat'//char(0)
+        d_sin_theta0e_sq_flat = AddDeviceArray(shape(sin_theta0e_sq_flat), size(shape(sin_theta0e_sq_flat)), val)
+        print *, 'received device array pointer: ', d_sin_theta0e_sq_flat
+        rc = SetDeviceArray(sin_theta0e_sq_flat, shape(sin_theta0e_sq_flat), size(shape(sin_theta0e_sq_flat)), d_sin_theta0e_sq_flat);
+
+        val = 'inv_sin_theta0e_flat'//char(0)
+        d_inv_sin_theta0e_flat = AddDeviceArray(shape(inv_sin_theta0e_flat), size(shape(inv_sin_theta0e_flat)), val)
+        print *, 'received device array pointer: ', d_inv_sin_theta0e_flat
+        rc = SetDeviceArray(inv_sin_theta0e_flat, shape(inv_sin_theta0e_flat), size(shape(inv_sin_theta0e_flat)), d_inv_sin_theta0e_flat);
+
+        val = 'cot_theta0e_flat'//char(0)
+        d_cot_theta0e_flat = AddDeviceArray(shape(cot_theta0e_flat), size(shape(cot_theta0e_flat)), val)
+        print *, 'received device array pointer: ', d_cot_theta0e_flat
+        rc = SetDeviceArray(cot_theta0e_flat, shape(cot_theta0e_flat), size(shape(cot_theta0e_flat)), d_cot_theta0e_flat);
+
+        val = 'cos_phi0e_flat'//char(0)
+        d_cos_phi0e_flat = AddDeviceArray(shape(cos_phi0e_flat), size(shape(cos_phi0e_flat)), val)
+        print *, 'received device array pointer: ', d_cos_phi0e_flat
+        rc = SetDeviceArray(cos_phi0e_flat, shape(cos_phi0e_flat), size(shape(cos_phi0e_flat)), d_cos_phi0e_flat);
+
+        val = 'sin_phi0esur2_flat'//char(0)
+        d_sin_phi0esur2_flat = AddDeviceArray(shape(sin_phi0esur2_flat), size(shape(sin_phi0esur2_flat)), val)
+        print *, 'received device array pointer: ', d_sin_phi0esur2_flat
+        rc = SetDeviceArray(sin_phi0esur2_flat, shape(sin_phi0esur2_flat), size(shape(sin_phi0esur2_flat)), d_sin_phi0esur2_flat);
+
+        val = 'abs_cos_phi0esur2_flat'//char(0)
+        d_abs_cos_phi0esur2_flat = AddDeviceArray(shape(abs_cos_phi0esur2_flat), size(shape(abs_cos_phi0esur2_flat)), val)
+        print *, 'received device array pointer: ', d_abs_cos_phi0esur2_flat
+        rc = SetDeviceArray(abs_cos_phi0esur2_flat, shape(abs_cos_phi0esur2_flat), size(shape(abs_cos_phi0esur2_flat)), d_abs_cos_phi0esur2_flat);
+
+        val = 'sign_pimphi0e_flat'//char(0)
+        d_sign_pimphi0e_flat = AddDeviceArray(shape(sign_pimphi0e_flat), size(shape(sign_pimphi0e_flat)), val)
+        print *, 'received device array pointer: ', d_sign_pimphi0e_flat
+        rc = SetDeviceArray(sign_pimphi0e_flat, shape(sign_pimphi0e_flat), size(shape(sign_pimphi0e_flat)), d_sign_pimphi0e_flat);
+
+        val = 'H_zi_flat'//char(0)
+        d_H_zi_flat = AddDeviceArrayComplex(shape(H_zi_flat), size(shape(H_zi_flat)), val)
+        print *, 'received device array pointer: ', d_H_zi_flat
+        rc = SetDeviceArrayComplex(H_zi_flat, shape(H_zi_flat), size(shape(H_zi_flat)), d_H_zi_flat);
+
+        val = 'E_zi_flat'//char(0)
+        d_E_zi_flat = AddDeviceArrayComplex(shape(E_zi_flat), size(shape(E_zi_flat)), val)
+        print *, 'received device array pointer: ', d_E_zi_flat
+        rc = SetDeviceArrayComplex(E_zi_flat, shape(E_zi_flat), size(shape(E_zi_flat)), d_E_zi_flat);
+        print *, 'calling AddDeviceArrayComplex for Ucar: ', loc(Ucar)
+
+        val = 'd_Ucar'//char(0)
+        d_Ucar = AddDeviceArrayComplex(shape(Ucar), size(shape(Ucar)), val)
+        print *, 'received device array pointer: ', d_Ucar
+        print *, 'SetDeviceArray() called for Ucar: ', loc(Ucar)
+        
+        call end_prof_range()
+         
+        call begin_prof_range(132)
+
+        file_name = 'data/Ucar.arr'//char(0) 
+        call SetTextMode(0)
+        call LoadArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), file_name)
+        rc = SetDeviceArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), d_Ucar)
+        print *, 'SetDeviceArray() returned: ', rc
+        rc = GetDeviceArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), d_Ucar)
+        print *, 'GetDeviceArray() returned: ', rc
+        rc = RemoveDeviceArray(d_Ucar)
+        d_Ucar = 0
+
+        call end_prof_range()
+
+    else
+        do 10 ip=ipb(NL),ipe(NL)
+            if (rmax(ip)== rhomaxs) then
 !PRINT *,'PTD contribution for ip=',ip
-         CALL integr_along_a_patch_edge(ip)
+                CALL integr_along_a_patch_edge(ip)
+            end if
+10      continue
+
+    endif
+
+    if( is_cmd_arg_present("--text_outputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if
+
+    req_serialize = is_serialize_stage_name("Edge")
+
+    if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)) then
+        if(is_cmd_arg_present("--gpuEdge")) then
+            file_name = 'data/Ucar_gpu.arr'//char(0)
+        else
+            file_name = 'data/Ucar.arr'//char(0)
         end if
-      10 continue 
+
+        call SaveArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), file_name)
+    endif
+
+
        !do ip=ipb(NL),ipe(NL)
        ! io=(ip-ipb(NL))*PL(NL)
        !  do  i_phiC=1,PLp(NL)   !-1  for phi=2*pi ! phi pattern length (coarse grid)
@@ -112,12 +272,14 @@ call begin_prof_range(12)
        !    enddo
        !    enddo
        !    enddo
-100	format(4(1x,i6),2(1x,e22.16))
 
-!	print*,'jjj1,2=',jjj1,jjj2
- 	!stop
+
+100 format(4(1x,i6),2(1x,e22.16))
+
+!   print*,'jjj1,2=',jjj1,jjj2
+    !stop
       DEALLOCATE(rmin,rmax,pmin,pmax)
-!	stop
+!   stop
       
       call end_prof_range(13)
       call begin_prof_range(14)
@@ -130,12 +292,23 @@ PRINT *, 'iterative interpolation for refl,PLp(0),PLt(0)=',PLp(0),PLt(0)
 ALLOCATE(E_F_parab(3,PLp(0),PLt(0)))
 CALL iterative_interp(icol)
 print*,' after iterative...'
+    ! if gpu6 occurred, then Ucar is in device memor, in correct layout. otherwise, need 
+    ! transpose
+    if( is_cmd_arg_present("--gpu6").eqv..FALSE.) then
+        do 11 ii=1,PLp(0) 
+            do 12 i=1,PLt(0)
+                E_F_parab(:,ii,i)=Ucar(:,icol,(ii-1)*PLt(0)+i)
+12          continue
+11      continue
+        print *, 'saving E_F_parab...'
+        file_name = 'data/E_F_parab_cpu.arr'//char(0)
+        call SaveArrayComplex(E_F_parab, shape(E_F_parab), size(shape(E_F_parab)), file_name)
+    else 
+        !d_E_F_parab = d_Ucar
+        file_name = 'data/E_F_parab_gpu.arr'//char(0)
+        call SaveArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), file_name)
+    end if
 
-   do 11 ii=1,PLp(0) 
-   do 12 i=1,PLt(0)
-      E_F_parab(:,ii,i)=Ucar(:,icol,(ii-1)*PLt(0)+i)
-   12 continue
-   11 continue
 DEALLOCATE(Ucar)
 
 PRINT *,'end of interpolation for reflector pattern'
@@ -183,6 +356,8 @@ IF (O3.EQ.O2) THEN
 ELSE
  print *,'translate origin from O2 to O3'
  transl_vect=O3-O2
+
+ d_field = 0
  CALL translate_origin(transl_vect,PL3p,PL3t,grid3_rhat,E_F_final)
 END IF
 

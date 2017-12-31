@@ -54,7 +54,8 @@ real*8 k0_out(2), req_serialize
 integer :: rc
 integer :: GetDeviceArray
 integer :: SetDeviceArray
-integer*8 :: d_C_grid_rhat1, d_rprime_iwi1, d_real_integrand_prep_J_ip, d_imag_integrand_prep_J_ip, d_M12_surf_sph_obs, d_M12_sph_obs_obs, d_wi, d_Uc
+integer :: GetDeviceArrayComplex
+integer*8 :: d_C_grid_rhat1, d_rprime_iwi1, d_real_integrand_prep_J_ip, d_imag_integrand_prep_J_ip, d_M12_surf_sph_obs, d_M12_sph_obs_obs, d_wi
 
 
       ALLOCATE(vari(n,n_wi))
@@ -287,9 +288,9 @@ CALL CPU_TIME(T1)
                 call begin_prof_range(228)
 		d_Uc = 0
                 dims = shape(Uc)
-                dims(1) = dims(1) * 2
+                !dims(1) = dims(1) * 2
 		val = 'd_Uc'//char(0);
-		d_Uc = AddDeviceArray(dims, size(dims), val)
+		d_Uc = AddDeviceArrayComplex(dims, size(dims), val)
 		print *, 'received device array pointer: ', d_Uc
                 call end_prof_range(228)
 
@@ -318,7 +319,7 @@ CALL CPU_TIME(T1)
         call fnlvl_integration(d_C_grid_rhat1, d_Uc, d_real_integrand_prep_J_ip, d_imag_integrand_prep_J_ip, d_rprime_iwi1, d_M12_surf_sph_obs, d_M12_sph_obs_obs, d_wi, ipb(NL), ipe(NL), plp(NL), plt(NL), n_wi, k0)        
 
 	print *, 'GetDeviceArray() called for dst: ', loc(Uc)
-	rc = GetDeviceArray(Uc, dims, size(dims), d_Uc)
+	rc = GetDeviceArrayComplex(Uc, dims, size(dims), d_Uc)
 	print *, 'GetDeviceArray() returned: ', rc
 
         !call RemoveDevicearray(C_grid_rhat1)

@@ -68,7 +68,7 @@ COMPLEX(wp),DIMENSION(3) :: Contrib
     ALLOCATE(sign_pimphi0e(n_e))
     ALLOCATE(E_C(3,PLp(NL),PLt(NL)))
     E_C=(0._wp,0._wp)
-
+    
 !------------------------------------
 
     io=(ip-ipb(NL))*PL(NL)
@@ -140,72 +140,94 @@ COMPLEX(wp),DIMENSION(3) :: Contrib
         sin_phi0esur2(i_wi) = SIN(phi0e*0.5)
         sign_pimphi0e(i_wi) = SG
 
+        if(is_cmd_arg_present("--gpuEdge")) then
+            point_edge_flat(i_wi, ip) = point_edge(i_wi)%syst3%ses_coord_car
+            repere_local_flat(i_wi, ip) = repere_local(i_wi)
+            M12_obs_local_flat(:, :, i_wi, ip) = M12_obs_local(:, :, i_wi)
+            M12_local_obs_flat(:, :, i_wi, ip) = M12_local_obs(:, :, i_wi)
+            H_zi_flat(i_wi, ip) = H_zi(i_wi)
+            E_zi_flat(i_wi, ip) = E_zi(i_wi)
+            sin_theta0e_flat(i_wi, ip) = sin_theta0e(i_wi)
+            cos_theta0e_flat(i_wi, ip) = cos_theta0e(i_wi)
+            sin_theta0e_sq_flat(i_wi, ip) = sin_theta0e_sq(i_wi)
+            inv_sin_theta0e_flat(i_wi, ip) = inv_sin_theta0e(i_wi)
+            cot_theta0e_flat(i_wi, ip) = cot_theta0e(i_wi)
+            cos_phi0e_flat(i_wi, ip) = cos_phi0e(i_wi)
+            sin_phi0esur2_flat(i_wi, ip) = sin_phi0esur2(i_wi)
+            abs_cos_phi0esur2_flat(i_wi, ip) = abs_cos_phi0esur2(i_wi)
+            sign_pimphi0e_flat(i_wi, ip) = sign_pimphi0e(i_wi)
+        endif
+
     end do
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!calcul_integrand et quadrature (boucle sur les points obs)
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-    call begin_prof_range(131)
+    if(is_cmd_arg_present("--gpuEdge").eqv..FALSE.) then
 
-    do 11 i_phiC=1,PLp(NL)   !-1  for phi=2*pi          ! phi pattern length (coarse grid)
-        do 12 i_theC=1,PLt(NL)              ! theta pattern length (coarse grid)
+        call begin_prof_range(131)
 
-            integrand = (0._wp,0._wp)   
+        do 11 i_phiC=1,PLp(NL)   !-1  for phi=2*pi          ! phi pattern length (coarse grid)
+            do 12 i_theC=1,PLt(NL)              ! theta pattern length (coarse grid)
+
+                integrand = (0._wp,0._wp)   
   
-            do i_wi=1,n_e
+                do i_wi=1,n_e
 
-                point_edge_iwi=point_edge(i_wi)
-                rprime_iwi=point_edge_iwi%syst3%ses_coord_car     !in repere_obs2, edge point coord
-                repere_local_iwi=repere_local(i_wi)
-                M12_obs_local_iwi=M12_obs_local(:,:,i_wi)
-                M12_local_obs_iwi=M12_local_obs(:,:,i_wi)
+                    point_edge_iwi=point_edge(i_wi)
+                    rprime_iwi=point_edge_iwi%syst3%ses_coord_car     !in repere_obs2, edge point coord
+                    repere_local_iwi=repere_local(i_wi)
+                    M12_obs_local_iwi=M12_obs_local(:,:,i_wi)
+                    M12_local_obs_iwi=M12_local_obs(:,:,i_wi)
 
-                !!!calcul des coord spher angul de C_grid_rhat(i_phiC,i_theC) dans repere_local(iwi), qui tourne avec iwi
-                C_grid_rhat_in_loc=M12_obs_local_iwi.prod.C_grid_rhat(i_phiC,i_theC)
+                    !!!calcul des coord spher angul de C_grid_rhat(i_phiC,i_theC) dans repere_local(iwi), qui tourne avec iwi
+                    C_grid_rhat_in_loc=M12_obs_local_iwi.prod.C_grid_rhat(i_phiC,i_theC)
 
-                !!!calcul de l'integrand dans base_locale
-                rhat_spher_loc=coor_sph_de(C_grid_rhat_in_loc)
-                theta_e=rhat_spher_loc%theta
-                phi_e=rhat_spher_loc%phi
-                St=SIN(theta_e)
-                Ct=COS(theta_e)
-                Sp=SIN(phi_e)
-                Cp=COS(phi_e)
+                    !!!calcul de l'integrand dans base_locale
+                    rhat_spher_loc=coor_sph_de(C_grid_rhat_in_loc)
+                    theta_e=rhat_spher_loc%theta
+                    phi_e=rhat_spher_loc%phi
+                    St=SIN(theta_e)
+                    Ct=COS(theta_e)
+                    Sp=SIN(phi_e)
+                    Cp=COS(phi_e)
 
-                sin_alphas2=SQRT((1-St*Cp*sin_theta0e(i_wi) + cos_theta0e(i_wi)*Ct)*0.5)*inv_sin_theta0e(i_wi)   !signe???
-                sq=SQRT((1-St*Cp*sin_theta0e(i_wi) + cos_theta0e(i_wi)*Ct)*0.5)
-                inv_sin_alphas2=1._wp/sin_alphas2
-                fden=inv_sin_theta0e(i_wi)/(abs_cos_phi0esur2(i_wi) + sin_alphas2)
+                    sin_alphas2=SQRT((1-St*Cp*sin_theta0e(i_wi) + cos_theta0e(i_wi)*Ct)*0.5)*inv_sin_theta0e(i_wi)   !signe???
+                    sq=SQRT((1-St*Cp*sin_theta0e(i_wi) + cos_theta0e(i_wi)*Ct)*0.5)
+                    inv_sin_alphas2=1._wp/sin_alphas2
+                    fden=inv_sin_theta0e(i_wi)/(abs_cos_phi0esur2(i_wi) + sin_alphas2)
 
-                integrand_th = fden*(E_zi(i_wi)*St*2.*sin_phi0esur2(i_wi)*inv_sin_theta0e(i_wi)  &
-                + eta0*H_zi(i_wi)*inv_sin_alphas2*sign_pimphi0e(i_wi)*(Cp*Ct + cot_theta0e(i_wi)*St   &
+                    integrand_th = fden*(E_zi(i_wi)*St*2.*sin_phi0esur2(i_wi)*inv_sin_theta0e(i_wi)  &
+                        + eta0*H_zi(i_wi)*inv_sin_alphas2*sign_pimphi0e(i_wi)*(Cp*Ct + cot_theta0e(i_wi)*St   &
                                                 *(1+2.*abs_cos_phi0esur2(i_wi)*sin_alphas2))) 
 
-                integrand_ph = fden*H_zi(i_wi)*inv_sin_alphas2*sign_pimphi0e(i_wi)*(-Sp)*eta0
+                    integrand_ph = fden*H_zi(i_wi)*inv_sin_alphas2*sign_pimphi0e(i_wi)*(-Sp)*eta0
 
-                scalC=k0*(C_grid_rhat(i_phiC,i_theC).scal.rprime_iwi)
-                deph_transl = CMPLX(COS(scalC),SIN(scalC),wp)
+                    scalC=k0*(C_grid_rhat(i_phiC,i_theC).scal.rprime_iwi)
+                    deph_transl = CMPLX(COS(scalC),SIN(scalC),wp)
 
-                repere_spher_local=repere_spherique(rhat_spher_loc,repere_local_iwi)
-                integrand=integrand_th*array_de(repere_spher_local%a) + integrand_ph*array_de(repere_spher_local%b)  
-                !composantes dans la base de repere_local_iwi
-                integrand=M12_local_obs_iwi.fprod.integrand
-                !composantes dans la base de repere_obs
+                    repere_spher_local=repere_spherique(rhat_spher_loc,repere_local_iwi)
+                    integrand=integrand_th*array_de(repere_spher_local%a) + integrand_ph*array_de(repere_spher_local%b)  
+                    !composantes dans la base de repere_local_iwi
+                    integrand=M12_local_obs_iwi.fprod.integrand
+                    !composantes dans la base de repere_obs
 
-                !!calcul champ rayonne (quadrature) 
-                Contrib=integrand*wi_e(i_wi)*deph_transl
-                E_C(:,i_phiC,i_theC)=E_C(:,i_phiC,i_theC)+ Contrib
-            end do
+                    !!calcul champ rayonne (quadrature) 
+                    Contrib=integrand*wi_e(i_wi)*deph_transl
+                    E_C(:,i_phiC,i_theC)=E_C(:,i_phiC,i_theC)+ Contrib
+                end do
 !!!fin boucle i_wi
 !   PRINT *,'Ucar_PO=',Ucar(:,1,io+(i_phiC-1)*PLt(NL)+i_theC),'PTD=',E_C(:,i_phiC,i_theC)
-            Ucar(:,1,io+(i_phiC-1)*PLt(NL)+i_theC)=Ucar(:,1,io+(i_phiC-1)*PLt(NL)+i_theC) + E_C(:,i_phiC,i_theC)  
+                Ucar(:,1,io+(i_phiC-1)*PLt(NL)+i_theC)=Ucar(:,1,io+(i_phiC-1)*PLt(NL)+i_theC) + E_C(:,i_phiC,i_theC)  
    !Coef from points_integr_segment in mod_integr_Abram (unique for a given patch)
    !Ucar variable partagee declaree dans mod_config_obs
 
-12      continue
-11  continue
+12          continue
+11      continue
 
-    call end_prof_range(131)
+        call end_prof_range(131)
+
+    endif
 
     DEALLOCATE(vari)
     DEALLOCATE(point_edge)

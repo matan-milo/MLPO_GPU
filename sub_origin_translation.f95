@@ -24,27 +24,40 @@ SUBROUTINE translate_origin(transl_vect,PLpp,PLtt,grid_rhat,Field)
     integer :: rc, req_serialize
 
     if(is_cmd_arg_present("--gpu9")) then
-        val = 'grid_rhat'//char(0)
-        d_grid_rhat = AddDeviceArrayVect3(shape(grid_rhat), size(shape(grid_rhat)), val)
-        print *, 'received device array pointer: ', d_grid_rhat
-        rc = SetDeviceArrayVect3(grid_rhat, shape(grid_rhat), size(shape(grid_rhat)), d_grid_rhat);
-        
-        d_field = AddDeviceArrayComplex(shape(Field), size(shape(Field)), val)
-        print *, 'received device array pointer: ', d_Field
-        rc = SetDeviceArrayComplex(Field, shape(field), size(shape(Field)), d_field);
+        if( is_cmd_arg_present("--gpu7").eqv..FALSE. ) then
+            val = 'grid_rhat'//char(0)
+            d_grid_rhat = AddDeviceArrayVect3(shape(grid_rhat), size(shape(grid_rhat)), val)
+            print *, 'received device array pointer: ', d_grid_rhat
+            rc = SetDeviceArrayVect3(grid_rhat, shape(grid_rhat), size(shape(grid_rhat)), d_grid_rhat);
+        end if
+        if( is_cmd_arg_present("--gpu6").eqv..FALSE. ) then
+            d_field = AddDeviceArrayComplex(shape(Field), size(shape(Field)), val)
+            print *, 'received device array pointer: ', d_Field
+            rc = SetDeviceArrayComplex(Field, shape(field), size(shape(Field)), d_field);
+        else
+            if( d_field.eq.0 ) then 
+                d_field = d_Ucar
+            else
+                d_field = d_Field_F
+            end if
+        end if
 
         call translate_origin_gpu(d_grid_rhat, d_field, transl_vect, PLtt, PLpp, k0)
 
-        rc = GetDeviceArrayComplex(Field, shape(Field), size(shape(Field)), d_Field)
+        if( d_field.ne.d_Ucar) then 
+            rc = GetDeviceArrayComplex(Field, shape(Field), size(shape(Field)), d_Field)
+        end if
         print *, 'GetDeviceArray() returned: ', rc
-
-        rc = RemoveDeviceArray(d_grid_rhat)
-        print *, 'RemoveDeviceArray() returned: ', rc
-        d_grid_rhat = 0
+         
+        if( is_cmd_arg_present("--gpuInt").eqv..FALSE. ) then
+            rc = RemoveDeviceArray(d_grid_rhat)
+            print *, 'RemoveDeviceArray() returned: ', rc
+            d_grid_rhat = 0
  
-        rc = RemoveDeviceArray(d_Field);
-        print *, 'RemoveDeviceArray() returned: ', rc
-        d_field = 0
+            rc = RemoveDeviceArray(d_Field);
+            print *, 'RemoveDeviceArray() returned: ', rc
+            d_field = 0
+        end if
 
     
     else

@@ -37,7 +37,36 @@ integer :: Nsubdiv23_phi,Nsubdiv23_theta
 
 character(len=128), dimension(:), allocatable :: cmdArgs
 
-integer*8 :: d_Ucar, d_cen_pat_ccar_ip, d_C_grid_rhat, d_I_grid_rhat1, d_cen_pat_ccar_ip1, d_tempr, d_tempi, d_e_f_1r, d_e_f_1i, d_e_f_1r_in, d_e_f_1i_in, d_grid_rhat, d_field, d_M12, d_Field_C, d_Field_I, d_Field_F, d_CC_equal_1, d_CC_equal_2
+! GPU device pointers - ultimately memory transfers must be minimized to absolute necessary, so pointers must be global:
+integer*8 ::    d_Ucar, d_uc, d_cen_pat_ccar_ip, d_C_grid_rhat, d_I_grid_rhat1, & 
+                d_cen_pat_ccar_ip1, d_tempr, d_tempi, d_e_f_1r, &
+                d_e_f_1i, d_e_f_1r_in, d_e_f_1i_in, d_grid_rhat, &
+                d_field, d_M12, d_Field_C, d_Field_I, &
+                d_Field_F, d_CC_equal_1, d_CC_equal_2, &
+                d_point_edge_flat, &
+                d_M12_obs_local_flat, &
+                d_M12_local_obs_flat, &
+                d_repere_local_flat, &
+                d_sin_theta0e_flat, &
+                d_cos_theta0e_flat, &
+                d_sin_theta0e_sq_flat, &
+                d_inv_sin_theta0e_flat, &
+                d_cot_theta0e_flat, &
+                d_cos_phi0e_flat, &
+                d_sin_phi0esur2_flat, &
+                d_abs_cos_phi0esur2_flat, &
+                d_sign_pimphi0e_flat, &
+                d_H_zi_flat, &
+                d_E_zi_flat
+
+! edge integration shallow loop flattening, for later use by GPU version of deep-loop, see sub_integr_edge_un_patch.f95:
+
+TYPE(vect3),dimension(:, :), ALLOCATABLE :: point_edge_flat
+REAL(wp), DIMENSION(:,:,:, :),allocatable :: M12_obs_local_flat, M12_local_obs_flat
+TYPE(repere), dimension(:, :), ALLOCATABLE :: repere_local_flat
+real(wp),dimension(:, :), ALLOCATABLE :: sin_theta0e_flat, cos_theta0e_flat, sin_theta0e_sq_flat, inv_sin_theta0e_flat, cot_theta0e_flat
+real(wp),dimension(:, :), ALLOCATABLE :: cos_phi0e_flat, sin_phi0esur2_flat, abs_cos_phi0esur2_flat, sign_pimphi0e_flat
+COMPLEX(wp),dimension(:, :), ALLOCATABLE :: H_zi_flat, E_zi_flat
 
 INTERFACE def_config_obs
  MODULE PROCEDURE def_config_obs
@@ -274,7 +303,7 @@ IMPLICIT NONE
      ALLOCATE(M12_sph_obs_obs(PLp(NL),PLt(NL),3,3))
      ALLOCATE(C_grid_rhat(PLp(NL),PLt(NL))) 
      C_grid_rhat=vect3(0._wp,0._wp,0._wp)
-     ALLOCATE(Ucar(3,2,(4**NL)*PL(NL)))
+     ALLOCATE(Ucar(3,1,(4**NL)*PL(NL)))
      Ucar=(0._wp,0._wp)
 
      dth=Ang/(PLt(NL)-1-2*NP)          ! theta increment at level NL
@@ -324,14 +353,15 @@ IMPLICIT NONE
         print *, 'received device array pointer: ', d_grid_rhat
         
         call grid_obs_gpu(d_grid_rhat, Plthe, Plphi, dth, dph, NP, Phi_offset)
-
-        rc = GetDeviceArrayVect3(grid_rhat, shape(grid_rhat), size(shape(grid_rhat)), d_grid_rhat)
-        print *, 'GetDeviceArray() returned: ', rc 
-
-        rc = RemoveDeviceArray(d_grid_rhat)
-        print *, 'RemoveDeviceArray() returned: ', rc 
-        d_grid_rhat = 0
         
+        if( is_cmd_arg_present("--gpu9").eqv..FALSE. ) then
+            rc = GetDeviceArrayVect3(grid_rhat, shape(grid_rhat), size(shape(grid_rhat)), d_grid_rhat)
+            print *, 'GetDeviceArray() returned: ', rc 
+
+            rc = RemoveDeviceArray(d_grid_rhat)
+            print *, 'RemoveDeviceArray() returned: ', rc 
+            d_grid_rhat = 0
+        end if
     else
         print *, 'calculating grid_rhat on CPU' 
         do 9 ii=1,PLphi

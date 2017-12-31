@@ -201,7 +201,7 @@ logical :: gpu0, cpu0
         do 20  L=NL,1,(-1)                        ! for all Levels
         call begin_prof_range(3115)
         PRINT *,'L=',L
-        icolt=3-icol 
+        icolt = icol!3-icol 
 
         !grid of directions at level (L-1)
         dth=Ang/(PLt(L-1)-1-2*NP)              ! theta increment at level L-1
@@ -326,11 +326,14 @@ IMPLICIT NONE
     ! this stage to be executed on GPU:
     if(is_cmd_arg_present("--gpu0")) then
         call begin_prof_range(3130)
-
-        !copy inputs of this satge to GPU: 
-        print *, 'calling AddDeviceArrayComplex for Ucar: ', loc(Ucar)
-        val = 'd_Ucar'//char(0)
-        d_Ucar = AddDeviceArrayComplex(shape(Ucar), size(shape(Ucar)), val)
+        if((d_Uc.ne.0)) then
+            d_Ucar = d_Uc
+        else
+            !copy inputs of this satge to GPU: 
+            print *, 'calling AddDeviceArrayComplex for Ucar: ', loc(Ucar)
+            val = 'd_Ucar'//char(0)
+            d_Ucar = AddDeviceArrayComplex(shape(Ucar), size(shape(Ucar)), val)
+        endif 
         print *, 'received device array pointer: ', d_Ucar
 
         print *, 'SetDeviceArray() called for Ucar: ', loc(Ucar)
@@ -357,7 +360,7 @@ IMPLICIT NONE
         call iterative_0_phase_seg_2(d_Ucar, d_tempr, d_tempi, plp, plt, ipb, ipe, iCol, NL)
         !remove stage inputs from GPU:
         
-        call RemoveDeviceArray(d_Ucar)
+        !call RemoveDeviceArray(d_Ucar)
 
         !in case next stage is not on GPU, reload the outputs back to host:
         if((is_cmd_arg_present("--gpu1").eqv..FALSE.)) then
@@ -1556,30 +1559,35 @@ real(wp) :: tempi(3,(ipe(l)-ipb(l)+1)/4,plp(l-1),plt(l-1))
 integer ill,ill1,ill2
 integer isize,istat
 integer ind(1000000)
-integer rc
+integer :: rc, req_serialize
 integer :: GetDeviceArray
-
+integer :: GetDeviceArrayComplex
 character(len=128) :: fileName
 integer, allocatable :: dims(:)
 
-        do ip=ipb(L),ipe(L)
+    do ip=ipb(L),ipe(L)
         ip1=ip-ipb(l)+1
+
         if(mod(ip1,4).eq.0) then
-        ill=ip1/4
+            ill=ip1/4
         else
-        ill=float(ip1)/4.+0.8
+            ill=float(ip1)/4.+0.8
         endif
-    ind(ip)=ill
+
+        ind(ip)=ill
     enddo
+
     if(is_cmd_arg_present("--gpu_loop")) then
         call begin_prof_range(3340)
-            print *, 'GetDeviceArray() called for dst: ', loc(tempr)
-            rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
-            print *, 'GetDeviceArray() returned: ', rc
+        if(is_cmd_arg_present("--gpu6").eqv..FALSE.) then
+                print *, 'GetDeviceArray() called for dst: ', loc(tempr)
+                rc = GetDeviceArray(tempr, shape(tempr), size(shape(tempr)), d_tempr)
+                print *, 'GetDeviceArray() returned: ', rc
 
-            print *, 'GetDeviceArray() called for dst: ', loc(tempi)
-            rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
-            print *, 'GetDeviceArray() returned: ', rc
+                print *, 'GetDeviceArray() called for dst: ', loc(tempi)
+                rc = GetDeviceArray(tempi, shape(tempi), size(shape(tempi)), d_tempi)
+                print *, 'GetDeviceArray() returned: ', rc
+        end if
         call end_prof_range(3340)
     end if                
 !$acc update host(tempr,tempi)
@@ -1589,19 +1597,53 @@ integer, allocatable :: dims(:)
     !call copy_cuda2host(tempi,hosttempi,isize)
 !!$acc kernels present(tempr,tempi) private(ucar)
 !!$acc region present(tempr,tempi)
-        call begin_prof_range(3340)
-          do ip=ipb(L),ipe(L)
-          ioo=(iL(ip)-ipb(L-1))*PL(L-1)          ! offset index for L-1 level parent patch (large patch)
-      ill=ind(ip)
-           do  ii=1,PLp(L-1)                          ! pattern length
-            do  i=1,PLt(L-1)                          ! pattern lengt
-          !Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=cmplx(hosttempr(:,ill,ii,i),hosttempi(:,ill,ii,i),wp)
-          Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=cmplx(tempr(:,ill,ii,i),tempi(:,ill,ii,i),wp)
-          !Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=tempr(:,ill,ii,i)
-          enddo
-          enddo
-          enddo
-        call end_prof_range(3340)
+    call begin_prof_range(3350)
+       
+    if(is_cmd_arg_present("--gpu6")) then
+        call interp_finalize(d_tempr, d_tempi, d_Ucar, ipb(L-1), ipe(L-1), plp, plt)
+        !if(is_cmd_arg_present("--gpuInt").eqv..FALSE.)  then        
+            print *, 'GetDeviceArray() called for dst: ', loc(Ucar)
+            rc = GetDeviceArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), d_Ucar)
+            print *, 'GetDeviceArray() returned: ', rc
+        !end if
+    else
+        do ip=ipb(L),ipe(L)
+            ioo=(iL(ip)-ipb(L-1))*PL(L-1)          ! offset index for L-1 level parent patch (large patch)
+            ill=ind(ip)
+
+            print *, 'tempr_patch: ', ill, ' Ucar_patch: ', IL(ip) - ipb(L-1)
+
+            do  ii=1,PLp(L-1)                          ! pattern length
+                do  i=1,PLt(L-1)                          ! pattern lengt
+                    !Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=cmplx(hosttempr(:,ill,ii,i),hosttempi(:,ill,ii,i),wp)
+                    Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=cmplx(tempr(:,ill,ii,i),tempi(:,ill,ii,i),wp)
+                    !Ucar(:,icolt,ioo+(ii-1)*PLt(L-1)+i)=tempr(:,ill,ii,i)
+                enddo
+            enddo
+        enddo
+    endif
+
+    req_serialize = is_serialize_stage(6)  
+    if( is_cmd_arg_present("--text_outputs") ) then
+        call SetTextMode(1)
+    else
+        call SetTextMode(0)
+    end if
+
+    if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)) then
+        if( is_cmd_arg_present("--gpu6")) then 
+            fileName = 'data/Ucar_gpu.arr'//char(0)
+        else
+            fileName = "data/Ucar_cpu.arr"//char(0)
+        end if
+
+        dims = shape(Ucar)
+        call SaveArrayComplex(Ucar, dims, size(dims), fileName)
+    endif
+
+
+
+    call end_prof_range(3350)
 !!$acc end kernels 
 !!$acc end region
     if( d_cen_pat_ccar_ip1.ne.0 ) then 
@@ -1616,13 +1658,6 @@ integer, allocatable :: dims(:)
         d_I_grid_rhat1 = 0
     end if
     
-    write (fileName, "(A9,I1,A4,A1)"), "data/Ucar", L, ".arr",char(0)
-    
-    dims = shape(Ucar)
-    dims(1) = dims(1) * 2
-    !call SetTextMode(1)
-    !call SaveArray(Ucar, dims, size(dims), fileName)
-
 return
 end
 
@@ -1742,7 +1777,7 @@ CALL CPU_TIME(T0)
 !!$acc data create(tempr,tempi,e_f_1r,e_f_1i,e_f_temp,I_grid_rhat1,cen_pat_ccar_ip1)
       do 20 L=NL,1,(-1)                        ! for all Levels
        PRINT *,'L=',L
-       icolt=3-icol 
+       icolt = icol!3-icol 
 
        do i=1,(PL(L-1)*(ipe(L-1)-ipb(L-1)+1))  ! Initialize patterns for level L-1
          Ucar(:,icolt,i)=0      

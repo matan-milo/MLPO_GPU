@@ -24,6 +24,8 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
     integer :: rc, req_serialize
     integer, dimension(3, PL1_F) :: it_theta
     integer, dimension(3, PL2_F) :: it_phi
+    
+    req_serialize = is_serialize_stage_name("Int")
 
     CALL coeffs_cubic_equal_subdiv(Nsubdiv_1,CC_equal_1)
     CALL coeffs_cubic_equal_subdiv(Nsubdiv_2,CC_equal_2)
@@ -37,10 +39,14 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
     print *,'SIZE(Field_F,1)=',SIZE(Field_F,1),'SIZE(Field_F,2)=',SIZE(Field_F,2),'SIZE(Field_F,3)=',SIZE(Field_F,3)
 
     if(is_cmd_arg_present("--gpuInt")) then
-        val = 'Field_C'//char(0)
-        d_Field_C = AddDeviceArrayComplex(shape(Field_C), size(shape(Field_C)), val)
-        print *, 'received device array pointer: ', d_Field_C
-        rc = SetDeviceArrayComplex(Field_C, shape(Field_C), size(shape(Field_C)), d_field_C);
+        if( is_cmd_arg_present("--gpu6") ) then
+            d_Field_C = d_Ucar
+        else
+            val = 'Field_C'//char(0)
+            d_Field_C = AddDeviceArrayComplex(shape(Field_C), size(shape(Field_C)), val)
+            print *, 'received device array pointer: ', d_Field_C
+            rc = SetDeviceArrayComplex(Field_C, shape(Field_C), size(shape(Field_C)), d_field_C);
+        end if
 
         val = 'Field_I'//char(0)
         d_Field_I = AddDeviceArrayComplex(shape(Field_I), size(shape(Field_I)), val)
@@ -61,15 +67,17 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
         rc = SetDeviceArray(CC_equal_2, shape(CC_equal_2), size(shape(CC_equal_2)), d_CC_equal_2);
 
         call single_interp_gpu(d_Field_C, PL2_C, PL1_C, Nsubdiv_2, Nsubdiv_1, PL2_F, PL1_F, d_CC_equal_2, d_CC_equal_1, P, P1, d_Field_I, d_Field_F)
+        
+        if( req_serialize.eq.0 ) then
+            rc = GetDeviceArrayComplex(Field_C, shape(Field_C), size(shape(Field_C)), d_Field_C)
+            print *, 'GetDeviceArray() returned: ', rc
 
-        rc = GetDeviceArrayComplex(Field_C, shape(Field_C), size(shape(Field_C)), d_Field_C)
-        print *, 'GetDeviceArray() returned: ', rc
+            rc = GetDeviceArrayComplex(Field_I, shape(Field_I), size(shape(Field_I)), d_Field_I)
+            print *, 'GetDeviceArray() returned: ', rc
 
-        rc = GetDeviceArrayComplex(Field_I, shape(Field_I), size(shape(Field_I)), d_Field_I)
-        print *, 'GetDeviceArray() returned: ', rc
-
-        rc = GetDeviceArrayComplex(Field_F, shape(Field_F), size(shape(Field_F)), d_Field_F)
-        print *, 'GetDeviceArray() returned: ', rc
+            rc = GetDeviceArrayComplex(Field_F, shape(Field_F), size(shape(Field_F)), d_Field_F)
+            print *, 'GetDeviceArray() returned: ', rc
+        end if
 
         rc = RemoveDeviceArray(d_Field_C)
         print *, 'RemoveDeviceArray() returned: ', rc
@@ -79,9 +87,9 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
         print *, 'RemoveDeviceArray() returned: ', rc
         d_Field_I = 0
 
-        rc = RemoveDeviceArray(d_Field_F);
-        print *, 'RemoveDeviceArray() returned: ', rc
-        d_field_F = 0
+        !rc = RemoveDeviceArray(d_Field_F);
+        !print *, 'RemoveDeviceArray() returned: ', rc
+        !d_field_F = 0
     else
 
         file_name = 'lut_cpu.txt'
@@ -212,8 +220,6 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
         close(10)
 
     endif
-    
-    req_serialize = is_serialize_stage_name("Int")
 
     if( is_cmd_arg_present("--text_outputs") ) then
         call SetTextMode(1)
