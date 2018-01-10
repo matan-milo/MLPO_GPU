@@ -127,11 +127,7 @@ call begin_prof_range(12)
         ALLOCATE(sin_phi0esur2_flat(n_e, patches_fine))
         ALLOCATE(abs_cos_phi0esur2_flat(n_e, patches_fine))
         ALLOCATE(sign_pimphi0e_flat(n_e, patches_fine))
-    endif
-
-
     ! GPU PTD edge integratoin:
-    if(is_cmd_arg_present("--gpuEdge")) then
         call begin_prof_range(131)
  
         val = 'point_edge_flat'//char(0)
@@ -223,10 +219,10 @@ call begin_prof_range(12)
 
         file_name = 'data/Ucar.arr'//char(0) 
         call SetTextMode(0)
-        call LoadArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), file_name)
-        rc = SetDeviceArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), d_Ucar)
+        !!call LoadArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), file_name)
+        !!rc = SetDeviceArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), d_Ucar)
         print *, 'SetDeviceArray() returned: ', rc
-        rc = GetDeviceArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), d_Ucar)
+        !!rc = GetDeviceArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), d_Ucar)
         print *, 'GetDeviceArray() returned: ', rc
         rc = RemoveDeviceArray(d_Ucar)
         d_Ucar = 0
@@ -237,7 +233,7 @@ call begin_prof_range(12)
         do 10 ip=ipb(NL),ipe(NL)
             if (rmax(ip)== rhomaxs) then
 !PRINT *,'PTD contribution for ip=',ip
-                CALL integr_along_a_patch_edge(ip)
+                !CALL integr_along_a_patch_edge(ip)
             end if
 10      continue
 
@@ -302,11 +298,11 @@ print*,' after iterative...'
 11      continue
         print *, 'saving E_F_parab...'
         file_name = 'data/E_F_parab_cpu.arr'//char(0)
-        call SaveArrayComplex(E_F_parab, shape(E_F_parab), size(shape(E_F_parab)), file_name)
+        !call SaveArrayComplex(E_F_parab, shape(E_F_parab), size(shape(E_F_parab)), file_name)
     else 
         !d_E_F_parab = d_Ucar
         file_name = 'data/E_F_parab_gpu.arr'//char(0)
-        call SaveArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), file_name)
+        !call SaveArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), file_name)
     end if
 
 DEALLOCATE(Ucar)

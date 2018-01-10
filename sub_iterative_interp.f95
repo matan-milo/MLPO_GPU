@@ -280,10 +280,10 @@ logical :: gpu0, cpu0
     ! in this mode we save all inputs necessary for a stand-alone unit tester:     
     if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1) ) then
         path = 'data/I_grid_rhat1.arr'//char(0)
-        call SaveArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), path)
+        !!call SaveArray(I_grid_rhat1, shape(I_grid_rhat1), size(shape(I_grid_rhat1)), path)
 
         path = 'data/cen_pat_ccar_ip1.arr'//char(0)
-        call SaveArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), path)
+        !!call SaveArray(cen_pat_ccar_ip1, shape(cen_pat_ccar_ip1), size(shape(cen_pat_ccar_ip1)), path)
     end if
 
 return
@@ -307,7 +307,7 @@ IMPLICIT NONE
     character(len=128) :: path, val
     integer :: dims_init(2)
     integer :: dims_temp(4)
-    integer :: SetDeviceArrayComplex
+    integer :: SetDeviceArrayComplex, GetDeviceArrayComplex
     
     req_serialize = is_serialize_stage(0)  
  
@@ -328,17 +328,20 @@ IMPLICIT NONE
         call begin_prof_range(3130)
         if((d_Uc.ne.0)) then
             d_Ucar = d_Uc
+            print *, '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! d_Ucar = d_Uc !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'
         else
             !copy inputs of this satge to GPU: 
             print *, 'calling AddDeviceArrayComplex for Ucar: ', loc(Ucar)
             val = 'd_Ucar'//char(0)
             d_Ucar = AddDeviceArrayComplex(shape(Ucar), size(shape(Ucar)), val)
-        endif 
-        print *, 'received device array pointer: ', d_Ucar
+            print *, 'received device array pointer: ', d_Ucar
 
-        print *, 'SetDeviceArray() called for Ucar: ', loc(Ucar)
-        rc = SetDeviceArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), d_Ucar)
-        print *, 'SetDeviceArray() returned: ', rc
+            print *, 'SetDeviceArray() called for Ucar: ', loc(Ucar)
+            rc = SetDeviceArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), d_Ucar)
+            print *, 'SetDeviceArray() returned: ', rc
+        endif
+        rc = GetDeviceArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), d_Ucar)
+         
         !allocate output arrays on GPU:
         dims_init = (/3, iSize/)
         dims_temp = (/3, ipe(l) - ipb(l) + 1,plp(l), plt(l)/)
@@ -415,6 +418,20 @@ IMPLICIT NONE
             call begin_prof_range(3135)
         end if
     end if
+
+
+    !call SetTextMode(1)
+    !if( is_cmd_arg_present("--gpu0") ) then
+    !    val = 'data/ucar_gpu'//char(0)
+    !else 
+    !    val = 'data/ucar_cpu'//char(0)
+    !end if
+ 
+    !call SaveArrayComplex(Ucar, shape(Ucar), size(shape(Ucar)), val)
+
+
+
+
  
     if( is_cmd_arg_present("--text_outputs") ) then
         call SetTextMode(1)
@@ -423,10 +440,18 @@ IMPLICIT NONE
     end if   
     ! in this mode we save all inputs necessary for a stand-alone unit tester:     
     if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1) ) then
-        path = 'data/tempr.arr'//char(0)
+        if( is_cmd_arg_present("--gpu0") ) then
+            path = 'data/tempr_gpu.arr'//char(0)
+        else
+            path = 'data/tempr_cpu.arr'//char(0)
+        end if
         call SaveArray(tempr, shape(tempr), size(shape(tempr)), path)
 
-        path = 'data/tempi.arr'//char(0)
+        if( is_cmd_arg_present("--gpu0") ) then
+            path = 'data/tempi_gpu.arr'//char(0)
+        else 
+            path = 'data/tempi_cpu.arr'//char(0)
+        end if
         call SaveArray(tempi, shape(tempi), size(shape(tempi)), path)
         !stop
     end if
