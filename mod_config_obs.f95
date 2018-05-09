@@ -68,6 +68,8 @@ real(wp),dimension(:, :), ALLOCATABLE :: sin_theta0e_flat, cos_theta0e_flat, sin
 real(wp),dimension(:, :), ALLOCATABLE :: cos_phi0e_flat, sin_phi0esur2_flat, abs_cos_phi0esur2_flat, sign_pimphi0e_flat
 COMPLEX(wp),dimension(:, :), ALLOCATABLE :: H_zi_flat, E_zi_flat
 
+LOGICAL :: single_interp_active
+
 INTERFACE def_config_obs
  MODULE PROCEDURE def_config_obs
 END INTERFACE 
@@ -137,7 +139,7 @@ function is_serialize_stage(curr_stage) result(rc)
 
     read(cmdVal,*, iostat = istat)  req_stage
     if( istat.ne.0) then
-        rc = -1
+        rc = 0
     end if
 
     if( req_stage.eq.curr_stage ) then

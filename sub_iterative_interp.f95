@@ -894,8 +894,8 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
             rc = GetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i_out)
             print *, 'GetDeviceArray() returned: ', rc
             
-            call RemoveDeviceArray(d_e_f_1r_out)
-            call RemoveDeviceArray(d_e_f_1i_out)
+            !call RemoveDeviceArray(d_e_f_1r_out)
+            !call RemoveDeviceArray(d_e_f_1i_out)
         end if
         call end_prof_range(3320)
     else
@@ -967,25 +967,51 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
 
     if( (is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)).eqv..TRUE. ) then !.OR.(is_cmd_arg_present("--gpu4").eqv..TRUE..AND.is_cmd_arg_present("--gpu5").eqv..TRUE.) ) then
         dims = shape(e_f_1r)
-        dims(4) = dims(4) + 4
+        !dims(4) = dims(4) + 4
         
         if( is_cmd_arg_present("--gpu4") ) then
             print *, 'GetDeviceArray() called for dst: ', loc(e_f_1r)
-            rc = GetDeviceArray(e_f_1r, dims, size(dims), d_e_f_1r_out)
+            !rc = GetDeviceArray(e_f_1r, dims, size(dims), d_e_f_1r_out)
+            rc = GetDeviceArray(e_f_1r, shape(e_f_1r), size(shape(e_f_1r)), d_e_f_1r_out)
             print *, 'GetDeviceArray() returned: ', rc
 
             print *, 'GetDeviceArray() called for dst: ', loc(e_f_1i)
-            rc = GetDeviceArray(e_f_1i, dims, size(dims), d_e_f_1i_out)
+            !rc = GetDeviceArray(e_f_1i, dims, size(dims), d_e_f_1i_out)
+            rc = GetDeviceArray(e_f_1i, shape(e_f_1i), size(shape(e_f_1i)), d_e_f_1i_out)
             print *, 'GetDeviceArray() returned: ', rc
         end if
+        
+        write(val, *) L
 
         !if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1) ) then
-            write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
+            !write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1r", L, ".arr",char(0)
+            if( is_cmd_arg_present("--gpu4") ) then
+                write (fileName, "(A15,I1,A4,A1)"), "data/e_f_1r_gpu", L, ".arr",char(0)
+                !fileName = 'data/e_f_1r_gpu'//val//'.arr'//char(0)
+                print *, '--------------------------------------------------------------------------'
+                print *, fileName
+                print *, '--------------------------------------------------------------------------'
+            else
+                write (fileName, "(A15,I1,A4,A1)"), "data/e_f_1r_cpu", L, ".arr",char(0)
+                !fileName = 'data/e_f_1r_cpu'//val//'.arr'//char(0)
+            end if
             call SaveArray(e_f_1r, dims, size(dims), fileName)
             
-            write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1i", L, ".arr",char(0)
+            !write (fileName, "(A11,I1,A4,A1)"), "data/e_f_1i", L, ".arr",char(0)
+            if( is_cmd_arg_present("--gpu4") ) then
+                write (fileName, "(A15,I1,A4,A1)"), "data/e_f_1i_gpu", L, ".arr",char(0)
+                !fileName = 'data/e_f_1i_gpu'//val//'.arr'//char(0)
+            else
+                write (fileName, "(A15,I1,A4,A1)"), "data/e_f_1i_cpu", L, ".arr",char(0)
+                !fileName = 'data/e_f_1i_cpu'//val//'.arr'//char(0)
+            end if
             call SaveArray(e_f_1i, dims, size(dims), fileName)
         !end if
+    end if
+        
+    if( is_cmd_arg_present("--gpu4").and.(is_cmd_arg_present("--gpu5").eqv..FALSE.)) then
+        call RemoveDeviceArray(d_e_f_1r_out)
+        call RemoveDeviceArray(d_e_f_1i_out)
     end if
    
     return
@@ -1548,17 +1574,25 @@ USE UnitTestUtilsDecl
     end if   
 
     if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)) then
-        write (fileName, "(A10,I1,A4,A1)"), "data/tempr", L, ".arr",char(0)
+        if( is_cmd_arg_present("--gpu5") ) then      
+            write (fileName, "(A14,I1,A4,A1)"), "data/tempr_gpu", L, ".arr",char(0)
+        else
+            write (fileName, "(A14,I1,A4,A1)"), "data/tempr_cpu", L, ".arr",char(0)
+        end if
         call SaveArray(tempr, shape(tempr), size(shape(tempr)), fileName)
         
-        write (fileName, "(A10,I1,A4,A1)"), "data/tempi", L, ".arr",char(0)
+        if( is_cmd_arg_present("--gpu5") ) then 
+            write (fileName, "(A14,I1,A4,A1)"), "data/tempi_gpu", L, ".arr",char(0)
+        else 
+            write (fileName, "(A14,I1,A4,A1)"), "data/tempi_gpu", L, ".arr",char(0)
+        end if
         call SaveArray(tempi, shape(tempi), size(shape(tempi)), fileName)
         
         write (fileName, "(A12,I1,A4,A1)"), "data/tempr_t", L, ".arr",char(0)
-        call SaveArray(tempr_t, shape(tempr_t), size(shape(tempr_t)), fileName)
+        !call SaveArray(tempr_t, shape(tempr_t), size(shape(tempr_t)), fileName)
         
         write (fileName, "(A12,I1,A4,A1)"), "data/tempi_t", L, ".arr",char(0)
-        call SaveArray(tempi_t, shape(tempi_t), size(shape(tempi_t)), fileName)
+        !call SaveArray(tempi_t, shape(tempi_t), size(shape(tempi_t)), fileName)
     end if
    
     deallocate(tempr_t)

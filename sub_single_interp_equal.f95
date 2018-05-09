@@ -39,7 +39,7 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
     print *,'SIZE(Field_F,1)=',SIZE(Field_F,1),'SIZE(Field_F,2)=',SIZE(Field_F,2),'SIZE(Field_F,3)=',SIZE(Field_F,3)
 
     if(is_cmd_arg_present("--gpuInt")) then
-        if( is_cmd_arg_present("--gpu6") ) then
+        if( is_cmd_arg_present("--gpu600!") ) then
             d_Field_C = d_Ucar
         else
             val = 'Field_C'//char(0)
@@ -68,7 +68,7 @@ SUBROUTINE single_interp_equal(Field_C,PL1_C,PL2_C,Nsubdiv_1,Nsubdiv_2,PL1_F,PL2
 
         call single_interp_gpu(d_Field_C, PL2_C, PL1_C, Nsubdiv_2, Nsubdiv_1, PL2_F, PL1_F, d_CC_equal_2, d_CC_equal_1, P, P1, d_Field_I, d_Field_F)
         
-        if( req_serialize.eq.0 ) then
+        if( req_serialize.eq.1 ) then
             rc = GetDeviceArrayComplex(Field_C, shape(Field_C), size(shape(Field_C)), d_Field_C)
             print *, 'GetDeviceArray() returned: ', rc
 

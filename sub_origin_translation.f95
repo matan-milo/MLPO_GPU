@@ -23,6 +23,10 @@ SUBROUTINE translate_origin(transl_vect,PLpp,PLtt,grid_rhat,Field)
     integer :: RemoveDeviceArray
     integer :: rc, req_serialize
 
+    logical :: debug_this_call
+
+    debug_this_call = .TRUE.
+
     if(is_cmd_arg_present("--gpu9")) then
         if( is_cmd_arg_present("--gpu7").eqv..FALSE. ) then
             val = 'grid_rhat'//char(0)
@@ -37,30 +41,36 @@ SUBROUTINE translate_origin(transl_vect,PLpp,PLtt,grid_rhat,Field)
         else
             if( d_field.eq.0 ) then 
                 d_field = d_Ucar
+                debug_this_call = (is_cmd_arg_present("--gpuInt").eqv..FALSE.)
+                print *, 'UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU ', debug_this_call
             else
                 d_field = d_Field_F
+                debug_this_call = (is_cmd_arg_present("--gpuInt").eqv..TRUE.)
+                print *, 'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF ', debug_this_call
             end if
         end if
 
         call translate_origin_gpu(d_grid_rhat, d_field, transl_vect, PLtt, PLpp, k0)
 
-        if( d_field.ne.d_Ucar) then 
+        !!if( d_field.ne.d_Ucar) then 
             rc = GetDeviceArrayComplex(Field, shape(Field), size(shape(Field)), d_Field)
-        end if
+        !!end if
         print *, 'GetDeviceArray() returned: ', rc
          
         if( is_cmd_arg_present("--gpuInt").eqv..FALSE. ) then
-            rc = RemoveDeviceArray(d_grid_rhat)
-            print *, 'RemoveDeviceArray() returned: ', rc
-            d_grid_rhat = 0
+            !rc = RemoveDeviceArray(d_grid_rhat)
+            !print *, 'RemoveDeviceArray() returned: ', rc
+            !d_grid_rhat = 0
  
-            rc = RemoveDeviceArray(d_Field);
-            print *, 'RemoveDeviceArray() returned: ', rc
-            d_field = 0
+            !rc = RemoveDeviceArray(d_Field);
+            !print *, 'RemoveDeviceArray() returned: ', rc
+            !d_field = 0
         end if
 
     
     else
+        debug_this_call = ((is_serialize_stage(9).eq.1).and.(single_interp_active.eqv..FALSE.)).or.((is_serialize_stage_name("Int").eq.1).and.single_interp_active)
+
         do 21 ii=1,PLpp   ! phi pattern length
             do 22 i=1,PLtt   ! theta pattern length
                 FF=Field(:,ii,i)
@@ -77,7 +87,7 @@ SUBROUTINE translate_origin(transl_vect,PLpp,PLtt,grid_rhat,Field)
     21  continue
     end if
 
-    req_serialize = is_serialize_stage(9)
+    req_serialize = is_serialize_stage(9) + is_serialize_stage_name("Int")
 
     !call test_array_storage(e_f_1r, L)
     if( is_cmd_arg_present("--text_outputs") ) then
@@ -86,8 +96,10 @@ SUBROUTINE translate_origin(transl_vect,PLpp,PLtt,grid_rhat,Field)
         call SetTextMode(0)
     end if
 
-    if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1)) then
-        if(is_cmd_arg_present("--gpu9")) then
+    print *, '############################################ debug_this_call: ', debug_this_call, "req_serialize: ", req_serialize
+
+    if( is_cmd_arg_present("--save_outputs").and.(req_serialize.eq.1).and.(debug_this_call)) then
+        if( is_cmd_arg_present("--gpu9").or.is_cmd_arg_present("--gpuInt") ) then
             write (file_name, "(A18,A1)"), "data/field_gpu.arr",char(0)
         else
             write (file_name, "(A14,A1)"), "data/field.arr",char(0)

@@ -299,6 +299,7 @@ print*,' after iterative...'
         print *, 'saving E_F_parab...'
         file_name = 'data/E_F_parab_cpu.arr'//char(0)
         !call SaveArrayComplex(E_F_parab, shape(E_F_parab), size(shape(E_F_parab)), file_name)
+        print *, 'saved E_F_parab...'
     else 
         !d_E_F_parab = d_Ucar
         file_name = 'data/E_F_parab_gpu.arr'//char(0)
@@ -378,10 +379,14 @@ call end_prof_range(154)
 
 call begin_prof_range(155)
 
+single_interp_active = .TRUE.
+
 ALLOCATE(E_F_sprim_direct(3,PL3p,PL3t))
 CALL direct_sprim_Huygens(E_F_sprim_direct)
 PRINT *,'extended primary source grid: ', PL1Cp, '    ', PL1Ct
 !print *,'End of source field computation'
+
+single_interp_active = .FALSE.
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!!    Global field   !!!!!!

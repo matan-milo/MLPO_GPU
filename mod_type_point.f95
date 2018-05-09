@@ -16,12 +16,14 @@ TYPE coord_cyl
 END TYPE coord_cyl
 
 TYPE rep_et_coor
+  SEQUENCE
   TYPE(repere) :: un_repere
   TYPE(coord_spher) :: ses_coord_sph
   TYPE(vect3) :: ses_coord_car
 END TYPE rep_et_coor
 
 TYPE point
+  SEQUENCE
   TYPE(coord_spher) :: c_sph_glob
   TYPE(vect3) :: c_car_glob
   TYPE(rep_et_coor) :: syst1,syst2,syst3
