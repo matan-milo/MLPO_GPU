@@ -38,11 +38,12 @@ integer :: Nsubdiv23_phi,Nsubdiv23_theta
 character(len=128), dimension(:), allocatable :: cmdArgs
 
 ! GPU device pointers - ultimately memory transfers must be minimized to absolute necessary, so pointers must be global:
-integer*8 ::    d_Ucar, d_uc, d_uc_temp, d_cen_pat_ccar_ip, d_C_grid_rhat, d_I_grid_rhat1, & 
+integer ::    d_Ucar, d_uc, d_uc_temp, d_cen_pat_ccar_ip, d_C_grid_rhat, d_I_grid_rhat1, & 
                 d_cen_pat_ccar_ip1, d_tempr, d_tempi, d_e_f_1r, &
                 d_e_f_1i, d_e_f_1r_in, d_e_f_1i_in, d_grid_rhat, &
                 d_field, d_M12, d_Field_C, d_Field_I, &
                 d_Field_F, d_CC_equal_1, d_CC_equal_2, &
+                d_rmax, &
                 d_point_edge_flat, &
                 d_M12_obs_local_flat, &
                 d_M12_local_obs_flat, &
@@ -454,5 +455,5 @@ Nt=MAX(INT(Ang*Rc_sur_lam*Os_tt)*2,3)
 
 END SUBROUTINE grid_length
 
-END MODULE config_obs
+END MODULE
 

@@ -2,8 +2,8 @@
 FC=gfortran
 #FFLAGS=-i8 -mcmodel=medium -C
 #LDFLAGS=-i8 -mcmodel=medium -C
-FFLAGS=-fdefault-integer-8 -m64 -mcmodel=medium -ffree-line-length-none -Iunit_test_utils -O3
-LDFLAGS=-fdefault-integer-8 -mcmodel=medium -m64 -Lunit_test_utils -lUnitTestWrappers -L/usr/local/cuda/targets/x86_64-linux/lib/ -lcudart -L../cfortran/ -lext_lib
+FFLAGS=-fdefault-integer-8 -m64 -mcmodel=large -ffree-line-length-none -Iunit_test_utils -O3 -std=legacy 
+LDFLAGS=-fdefault-integer-8 -mcmodel=large -m64 -Lunit_test_utils -lUnitTestWrappers -L/usr/local/cuda/lib64/ -lcudart -L../cfortran/ -lext_lib
 
 
 .DEFAULT:

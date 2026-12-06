@@ -127,11 +127,27 @@ call begin_prof_range(12)
         ALLOCATE(sin_phi0esur2_flat(n_e, patches_fine))
         ALLOCATE(abs_cos_phi0esur2_flat(n_e, patches_fine))
         ALLOCATE(sign_pimphi0e_flat(n_e, patches_fine))
+    end if
+
+    do 10 ip=ipb(NL),ipe(NL)
+        if (rmax(ip)== rhomaxs) then
+        !PRINT *,'PTD contribution for ip=',ip
+                CALL integr_along_a_patch_edge(ip)
+        end if
+10  continue
+
+    if(is_cmd_arg_present("--gpuEdge")) then
+        patches_fine = ipe(NL) - ipb(NL) + 1
     ! GPU PTD edge integratoin:
         call begin_prof_range(131)
+               
+        val = 'rmax'//char(0)
+        d_rmax = AddDeviceArray(shape(rmax), size(shape(rmax)), val)
+        print *, 'received device array pointer: ', d_rmax
+        rc = SetDeviceArray(rmax, shape(rmax), size(shape(rmax)), d_rmax);
  
         val = 'point_edge_flat'//char(0)
-        d_point_edge_flat = AddDeviceArrayVect3(shape(point_edge_flat), size(shape(point_edge_flat)), val)
+        d_point_edge_flat = AddDeviceArrayPoint(shape(point_edge_flat), size(shape(point_edge_flat)), val)
         print *, 'received device array pointer: ', d_point_edge_flat
         rc = SetDeviceArrayVect3(point_edge_flat, shape(point_edge_flat), size(shape(point_edge_flat)), d_point_edge_flat);
                
@@ -148,7 +164,7 @@ call begin_prof_range(12)
         val = 'repere_local_flat'//char(0)
         dims_rep = shape(repere_local_flat)
         dims_rep(1) = dims_rep(1) * 4
-        d_repere_local_flat = AddDeviceArrayVect3(dims_rep, size(dims_rep), val)
+        d_repere_local_flat = AddDeviceArrayRepere(dims_rep, size(dims_rep), val)
         print *, 'received device array pointer: ', d_repere_local_flat
         rc = SetDeviceArrayVect3(repere_local_flat, dims_rep, size(dims_rep), d_repere_local_flat);
 
@@ -213,6 +229,16 @@ call begin_prof_range(12)
         print *, 'received device array pointer: ', d_Ucar
         print *, 'SetDeviceArray() called for Ucar: ', loc(Ucar)
         
+        call edge_integration_gpu(patches_fine, plp(NL), plt(NL), ipb(NL), ipe(NL), &
+                                  n_e, rhomaxs, d_rmax, d_point_edge_flat, &
+                                  d_M12_obs_local_flat, d_M12_local_obs_flat, d_repere_local_flat, &
+                                  d_sin_theta0e_flat, d_cos_theta0e_flat, &
+                                  d_sin_theta0e_sq_flat, d_inv_sin_theta0e_flat, &
+                                  d_cot_theta0e_flat, d_cos_phi0e_flat, &
+                                  d_sin_phi0esur2_flat, d_abs_cos_phi0esur2_flat, &
+                                  d_sign_pimphi0e_flat, d_H_zi_flat, d_E_zi_flat)
+                                                               
+
         call end_prof_range()
          
         call begin_prof_range(132)
@@ -228,15 +254,6 @@ call begin_prof_range(12)
         d_Ucar = 0
 
         call end_prof_range()
-
-    else
-        do 10 ip=ipb(NL),ipe(NL)
-            if (rmax(ip)== rhomaxs) then
-!PRINT *,'PTD contribution for ip=',ip
-                !CALL integr_along_a_patch_edge(ip)
-            end if
-10      continue
-
     endif
 
     if( is_cmd_arg_present("--text_outputs") ) then

@@ -551,7 +551,6 @@ IMPLICIT NONE
     end if
     
     if(is_cmd_arg_present("--gpu1")) then
-        call begin_prof_range(3310)
         if(is_cmd_arg_present("--gpu_loop")) then
           rc = ReshapeDeviceArray(d_tempr, size(shape(tempr)), shape(tempr))
           print *, "ReshapeDeviceArray() returned"
@@ -593,7 +592,9 @@ IMPLICIT NONE
 
         1010 FORMAT (Z16)
 
+        call begin_prof_range(3310)
         call phase_removal(d_tempr, d_tempi, d_cen_pat_ccar_ip1, d_I_grid_rhat1, ipb(L), ipe(L), plp(L), plt(L), plp(0), plt(0), iCol, L, NL, k0)
+        call end_prof_range(3310)
 
         if( is_cmd_arg_present("--gpu4").eqv..FALSE. ) then
             print *, 'GetDeviceArray() called for dst: ', loc(tempr)
@@ -611,7 +612,6 @@ IMPLICIT NONE
             print *, 'RemoveDeviceArray() returned: ', rc
             d_tempi = 0
         end if
-        call end_prof_range(3310)
     else
         call begin_prof_range(3310)
         !!$acc kernels loop collapse(3) 
@@ -795,7 +795,6 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
         call SaveArrayInt(temp_buffer, shape(temp_buffer), size(shape(temp_buffer)), fileName)
     end if
     if( is_cmd_arg_present("--gpu4") ) then
-        call begin_prof_range(3320)
         if(is_cmd_arg_present("--gpu1").eqv..FALSE.) then
             val = 'd_tempr'//char(0)
             d_tempr = 0
@@ -871,8 +870,10 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
 
         1010 FORMAT (Z16)
 
+        call begin_prof_range(3320)
         call iterative_4_phase_host_rt(d_tempr, d_e_f_1r_out, d_e_f_1r_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
         call iterative_4_phase_host_rt(d_tempi, d_e_f_1i_out, d_e_f_1i_in, CC, P, P1, ipb(L), ipe(L), plp(L), plt(L), plp(L-1), plt(L-1), tile_size, thread_factor)
+        call end_prof_range(3320)
         
         d_e_f_1r = d_e_f_1r_out
         d_e_f_1i = d_e_f_1i_out
@@ -897,7 +898,6 @@ subroutine iterative_4_phase_acc(l,e_f_1r,e_f_1i,tempr,tempi)
             !call RemoveDeviceArray(d_e_f_1r_out)
             !call RemoveDeviceArray(d_e_f_1i_out)
         end if
-        call end_prof_range(3320)
     else
         call begin_prof_range(3320)
         e_f_1r=0
@@ -1336,7 +1336,6 @@ USE UnitTestUtilsDecl
     end if
 
     if( is_cmd_arg_present("--gpu5") ) then
-        call begin_prof_range(3330)
         if( d_tempr.ne.0 ) then 
             call RemoveDeviceArray(d_tempr)
             d_tempr = 0
@@ -1433,12 +1432,14 @@ USE UnitTestUtilsDecl
         ! phase-restoration: 
         call iterative_0_phase_seg_3(d_I_grid_rhat1, ipb, ipe, PLp, PLt, L-1, Ang_phi, Ang, Phi_offset, NP)        
         
+        call begin_prof_range(3330)
         if( (ipe(L) - ipb(L) + 1).gt.4) then
             call agregation(d_e_f_1r, d_e_f_1i, d_cen_pat_ccar_ip1, d_I_grid_rhat1, d_tempr_in, d_tempi_in, d_tempr_out, d_tempi_out, ipb(L), ipe(L), plp(L-1), plt(L-1), plp(0), plt(0), iColt, L, NL, k0)
         else
             print *, "!!!!!!!! LAST LEVEL - transpose is skipped !!!!!!!!!!"
             call agregation(d_e_f_1r, d_e_f_1i, d_cen_pat_ccar_ip1, d_I_grid_rhat1, d_tempr_out, d_tempi_out, d_tempr_out, d_tempi_out, ipb(L), ipe(L), plp(L-1), plt(L-1), plp(0), plt(0), iColt, L, NL, k0)
         end if
+        call end_prof_range(3330)
         
         call RemoveDeviceArray(d_tempr_in)
         call RemoveDeviceArray(d_tempi_in)
@@ -1469,7 +1470,6 @@ USE UnitTestUtilsDecl
         !call RemoveDeviceArray(d_e_f_1i_in)
         !d_e_f_1r_in = 0
         !d_e_f_1i_in = 0
-        call end_prof_range(3330)
          
     else 
         call begin_prof_range(3330)
@@ -1491,8 +1491,8 @@ USE UnitTestUtilsDecl
 
         !!$acc kernels present(tempr,tempi,E_f_1r,E_f_1i)
             do 211 ill=ill1,ill2
-                do 25 ii=1,PLp(L-1)                          ! pattern length
-                    do 33 i=1,PLt(L-1)                          ! pattern lengt
+                    do 25 i=1,PLt(L-1)                          ! pattern lengt
+                do 33 ii=1,PLp(L-1)                          ! pattern length
                         tempr1=0!tempr(1,ill,ii,i)
                         tempr2=0!tempr(2,ill,ii,i)
                         tempr3=0!tempr(3,ill,ii,i)
